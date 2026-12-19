@@ -406,7 +406,7 @@
   function viewSpiral(v) {
     if (!window.Spiral) { v.appendChild(h('div', { class: 'empty', text: '나선을 불러오지 못했어요.' })); return; }
     v.appendChild(h('p', { class: 'help', style: 'margin-top:0', text: range ? '최고음이 같은 곡끼리 모았어요. 빛나는 곳이 내 음역이에요.' : '내 음역을 정하면 내 자리가 빛나요.' }));
-    if (range) v.appendChild(h('p', { class: 'help', style: 'font-size:12px;margin-top:-4px', text: '다른 성별의 곡은 내 옥타브로 옮겨서 놓았어요.' }));
+    if (range) v.appendChild(h('p', { class: 'help', style: 'font-size:12px;margin-top:-4px', text: '한 옥타브 바꿔 부르는 곡은 옮긴 자리에 놓았어요.' }));
     else v.appendChild(h('button', { class: 'btn', type: 'button', text: '음역 정하기', onclick: function () { openRangeEditor(); } }));
     var box = h('div', { class: 'spiral-box' }), area = h('div', { class: 'spiral-list' });
     v.appendChild(box); v.appendChild(area);
