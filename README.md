@@ -43,12 +43,16 @@ node tests/run.js
 
 ## 배포 (GitHub Pages)
 
-사이트는 `gh-pages` 브랜치에서 나간다. `main` 에 올리는 것만으로는 사이트가 바뀌지 않고, 아래 명령으로 `site/` 폴더를
-`gh-pages` 브랜치에 올려야 반영된다(1~2분 걸린다).
+사이트는 `gh-pages` 브랜치에서 나간다. `main` 에 올리는 것만으로는 사이트가 바뀌지 않는다.
+커밋한 뒤 아래 스크립트를 돌리면 시험 → `main` 올리기 → `site/` 를 `gh-pages` 로 올리기 → 빌드 대기 → 공개 주소 확인까지 한다.
 
 ```
-git subtree push --prefix site origin gh-pages
+python -X utf8 tools/stamp_assets.py   # css · js 주소에 내용 해시(?v=) 붙이기 — 커밋 전에
+bash tools/deploy.sh
 ```
+
+도장(`?v=`)은 배포 직후 브라우저에 남은 옛 파일과 새 파일이 섞이지 않게 하려는 것이다. 손으로 올리려면
+`git subtree push --prefix site origin gh-pages`.
 
 ## 음역을 직접 넣기
 
