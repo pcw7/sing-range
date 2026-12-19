@@ -69,12 +69,13 @@ def latest_chart():
     return files[-1]
 
 
-def load_ranges():
+def load_ranges(path=None):
     """songs.csv → {tj: row dict}. 잘못된 줄은 모아서 한꺼번에 알린다."""
-    if not SONGS_CSV.exists():
+    path = pathlib.Path(path or SONGS_CSV)
+    if not path.exists():
         return {}
     out, errors = {}, []
-    with SONGS_CSV.open(encoding="utf-8-sig", newline="") as f:
+    with path.open(encoding="utf-8-sig", newline="") as f:
         for n, row in enumerate(csv.DictReader(f), start=2):
             raw_tj = (row.get("tj") or "").strip()
             if not raw_tj:
@@ -110,10 +111,13 @@ def load_ranges():
 def main():
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--chart", default=None)
+    ap.add_argument("--songs", default=None, help="읽을 songs.csv (시험용)")
+    ap.add_argument("--out", default=None, help="data.js 를 쓸 곳 (시험용)")
+    ap.add_argument("--todo", default=None, help="todo_missing.csv 를 쓸 곳 (시험용)")
     args = ap.parse_args()
 
     chart = load_chart(args.chart or latest_chart())
-    ranges = load_ranges()
+    ranges = load_ranges(args.songs)
     genre_keys = [g["key"] for g in chart["genres"]]
 
     songs = {}          # tj → song
@@ -163,13 +167,14 @@ def main():
         },
         "songs": out_songs,
     }
-    OUT_JS.parent.mkdir(parents=True, exist_ok=True)
-    OUT_JS.write_text(
+    out_js = pathlib.Path(args.out) if args.out else OUT_JS
+    out_js.parent.mkdir(parents=True, exist_ok=True)
+    out_js.write_text(
         "// 생성물 — 직접 고치지 않는다. tools/build_data.py 가 만든다.\n"
         "window.KARAOKE_DATA = " + json.dumps(data, ensure_ascii=False, separators=(",", ":")) + ";\n",
         encoding="utf-8")
 
-    with TODO_CSV.open("w", encoding="utf-8-sig", newline="") as f:
+    with (pathlib.Path(args.todo) if args.todo else TODO_CSV).open("w", encoding="utf-8-sig", newline="") as f:
         w = csv.writer(f)
         w.writerow(CSV_COLUMNS)
         for s in missing:
@@ -180,7 +185,7 @@ def main():
     with_avg = sum(1 for s in out_songs if s["avg"] is not None)
     print(f"곡 {len(out_songs)} · 최고음 있음 {with_high} · 최저음 있음 {with_low} · 평균음 있음 {with_avg}"
           f" · 차트곡 중 음역 없음 {len(missing)}")
-    print(OUT_JS)
+    print(out_js)
 
 
 if __name__ == "__main__":

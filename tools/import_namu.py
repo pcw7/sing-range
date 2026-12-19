@@ -6,7 +6,13 @@
 songs.csv 에서 출처가 '나무위키'로 시작하지 않는 줄(직접 넣은 값)은 건드리지 않고, 그 곡은 덮어쓰지 않는다.
 성별 칸은 db/artist_gender.csv (가수,성별) 가 있으면 그것으로 채운다.
 
+차트 밖 곡: db/tj_lookup.csv (tools/lookup_tj.py 가 만든다)에서 상태가 match 인 줄은 TJ 표기 제목 · 가수와 TJ 번호로
+songs.csv 에 함께 넣는다(차트 곡과 같은 규칙 · 같은 출처 표기). 같은 TJ 번호로 가는 위키 줄은 combine 으로 합친다.
+
 사용: python tools/import_namu.py [--near]     # --near: 제목은 같은데 가수가 안 맞은 것 보기
+  --lookup 경로 / --no-lookup      차트 밖 곡 조회표 (기본 db/tj_lookup.csv 가 있으면 사용)
+  --songs-in / --songs-out / --ranges-out 경로   읽고 쓰는 파일을 바꾼다(시험용 — 실제 파일을 건드리지 않는다)
+  --todo-gender 경로               성별이 빈 가수를 곡 수 많은 순으로 CSV 에 쓴다
 """
 import argparse
 import collections
@@ -212,9 +218,56 @@ def load_gender():
         return {gender_key(r["가수"]): r["성별"].strip() for r in csv.DictReader(f) if r.get("성별", "").strip()}
 
 
+def off_chart_rows(lookup, by_title, chart_songs, manual, genders):
+    """tj_lookup.csv 의 match 줄 → songs.csv 줄(차트 밖 곡). 제목 · 가수는 TJ 표기, 음역은 위키 값."""
+    by_tj = collections.OrderedDict()                   # tj → (TJ 제목, TJ 가수, 위키 줄들)
+    with lookup.open(encoding="utf-8-sig", newline="") as f:
+        for r in csv.DictReader(f):
+            if r.get("상태") != "match" or not (r.get("tj") or "").strip():
+                continue
+            tj = int(r["tj"])
+            if tj in chart_songs or tj in manual:       # 차트 곡은 위 규칙이, 직접 넣은 곡은 사람이 맡는다
+                continue
+            key = squash(r["위키가수"])
+            title = norm_title(r["위키제목"])
+            hits = [e for e in by_title.get(title, []) if squash(e["artist"]) == key and not e["variant"]]
+            slot = by_tj.setdefault(tj, [r["tj제목"], r["tj가수"], []])
+            slot[2] += [e for e in hits if e not in slot[2]]
+    out = []
+    for tj, (title, artist, hits) in by_tj.items():
+        low, high, memo = combine(hits)
+        if low is None and high is None:
+            continue
+        gender = next((e["gender"] for e in hits if e["gender"]), "") or find_gender(genders, artist) \
+            or next((g for g in (find_gender(genders, e["artist"]) for e in hits) if g), "")
+        docs = sorted({e["doc"] for e in hits})
+        out.append({
+            "tj": tj, "제목": title, "가수": artist, "성별": gender,
+            "최저음": ko(low), "최고음": ko(high), "평균음": "", "검증": "",
+            "출처": "나무위키 「" + "」「".join(docs) + "」", "메모": " / ".join(memo),
+        })
+    return sorted(out, key=lambda r: r["tj"])
+
+
+def write_todo_gender(path, rows):
+    """성별이 빈 가수를 곡 수 많은 순으로 — 사람이 채워 db/artist_gender.csv 에 옮긴다."""
+    count = collections.Counter(r["가수"] for r in rows if not r["성별"])
+    with path.open("w", encoding="utf-8-sig", newline="") as f:
+        w = csv.writer(f)
+        w.writerow(["가수", "곡수", "성별"])
+        for artist, n in sorted(count.items(), key=lambda kv: (-kv[1], kv[0])):
+            w.writerow([artist, n, ""])
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--near", action="store_true")
+    ap.add_argument("--lookup", default=str(ROOT / "db" / "tj_lookup.csv"))
+    ap.add_argument("--no-lookup", action="store_true")
+    ap.add_argument("--songs-in", default=str(SONGS_CSV))
+    ap.add_argument("--songs-out", default=str(SONGS_CSV))
+    ap.add_argument("--ranges-out", default=str(ALL_CSV))
+    ap.add_argument("--todo-gender", default=None)
     ap.add_argument("--report", action="store_true", help="차트별 채움 비율 · 값이 여러 개인 곡 · 성별이 빈 가수")
     args = ap.parse_args()
 
@@ -228,7 +281,7 @@ def main():
         entries += got
         print(f"{path.name}: {len(got)}줄 읽음, {skipped}줄 건너뜀", file=sys.stderr)
 
-    with ALL_CSV.open("w", encoding="utf-8-sig", newline="") as f:
+    with pathlib.Path(args.ranges_out).open("w", encoding="utf-8-sig", newline="") as f:
         w = csv.writer(f)
         w.writerow(["가수", "제목", "최저음", "최고음", "최고음 발성", "최저음 발성", "성별", "문서"])
         for e in entries:
@@ -247,8 +300,9 @@ def main():
 
     genders = load_gender()
     kept = []                                           # 직접 넣은 줄
-    if SONGS_CSV.exists():
-        with SONGS_CSV.open(encoding="utf-8-sig", newline="") as f:
+    songs_in = pathlib.Path(args.songs_in)
+    if songs_in.exists():
+        with songs_in.open(encoding="utf-8-sig", newline="") as f:
             kept = [r for r in csv.DictReader(f) if not (r.get("출처") or "").startswith("나무위키")]
     manual = {int(r["tj"]) for r in kept if (r.get("tj") or "").strip()}
 
@@ -275,7 +329,13 @@ def main():
             "출처": "나무위키 「" + "」「".join(docs) + "」", "메모": " / ".join(memo),
         })
 
-    with SONGS_CSV.open("w", encoding="utf-8-sig", newline="") as f:
+    n_chart = len(out)
+    lookup = pathlib.Path(args.lookup)
+    if not args.no_lookup and lookup.exists():
+        out += off_chart_rows(lookup, by_title, songs, manual, genders)
+    n_off = len(out) - n_chart
+
+    with pathlib.Path(args.songs_out).open("w", encoding="utf-8-sig", newline="") as f:
         w = csv.DictWriter(f, fieldnames=CSV_COLUMNS, extrasaction="ignore")
         w.writeheader()
         w.writerows(kept)
@@ -283,9 +343,11 @@ def main():
 
     n_low = sum(1 for r in out if r["최저음"])
     n_gender = sum(1 for r in out if r["성별"])
-    print(f"목록 {len(entries)}줄 → 차트 {len(songs)}곡 중 {len(out)}곡 맞음 "
+    print(f"목록 {len(entries)}줄 → 차트 {len(songs)}곡 중 {n_chart}곡 맞음 + 차트 밖 {n_off}곡 "
           f"(최저음도 있음 {n_low}, 성별 있음 {n_gender}, 값 여러 개 {conflicts}) · 직접 넣은 줄 {len(kept)}"
           f" · 제목만 같고 가수가 다른 것 {len(near)}")
+    if args.todo_gender:
+        write_todo_gender(pathlib.Path(args.todo_gender), out)
     if args.report:
         have = {r["tj"] for r in out} | manual
         for g in chart["genres"]:
