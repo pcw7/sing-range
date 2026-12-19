@@ -49,6 +49,7 @@
 - 공개 저장소 https://github.com/pcw7/sing-range (기본 브랜치 `main`). 이 저장소의 커밋 이름 · 메일은 저장소 설정으로
   `pcw7` 과 GitHub 익명 주소(noreply)를 쓴다 — 공개 저장소라 실명과 개인 메일을 넣지 않는다.
 - 사이트 https://pcw7.github.io/sing-range/ 는 `gh-pages` 브랜치에서 나간다.
+- 2026-12-20 에 저장소 이름을 `singrange` 에서 `sing-range` 로 바꿨다(사용자 요청 — 계정의 다른 저장소처럼 하이픈 꼴로 통일). 옛 사이트 주소 `…/singrange/` 는 404 이고 GitHub Pages 는 옛 주소를 넘겨 주지 않는다. 옛 주소에 남은 서비스 워커와 캐시 항목은 새 주소를 열 때 `site/js/pwa.js` 의 `dropOldHome` 이 치운다(2027년쯤 지워도 된다). 캐시 이름 `singrange-v1` 은 안쪽 식별자라 그대로 두었다.
   배포: 커밋 전에 `python -X utf8 tools/stamp_assets.py`(css · js 주소에 `?v=해시`), 커밋 뒤 `bash tools/deploy.sh`
   (시험 → main 올리기 → `git subtree push --prefix site origin gh-pages` → 빌드 대기 → 200 확인).
   `main` 에 올리는 것만으로는 사이트가 바뀌지 않는다. Pages 는 파일을 10분쯤 캐시한다(확인할 때는 강력 새로 고침).
