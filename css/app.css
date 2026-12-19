@@ -57,6 +57,7 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .rbar .tick { position: absolute; top: 0; bottom: 0; width: 1px; background: rgba(128,128,150,.4); }
 .rbar .user { position: absolute; top: 0; bottom: 0; background: rgba(255,255,255,.1); border-left: 1px solid rgba(255,255,255,.5); border-right: 1px solid rgba(255,255,255,.5); }
 .rbar .song { position: absolute; top: 5px; bottom: 5px; background-image: var(--band); border-radius: 4px; }
+.rbar.solo .user { top: 4px; bottom: 4px; border: 0; border-radius: 4px; background: var(--user); opacity: .85; }
 .rbar .tail { position: absolute; top: 5px; bottom: 5px; background-image: var(--band); -webkit-mask-image: linear-gradient(to right, transparent, #000); mask-image: linear-gradient(to right, transparent, #000); }
 .rbar .mark { position: absolute; top: 3px; bottom: 3px; width: 4px; margin-left: -2px; border-radius: 2px; }
 .rbar .avg { position: absolute; top: 50%; width: 8px; height: 8px; margin: -4px 0 0 -4px; border-radius: 50%; background: var(--challenge); border: 1px solid var(--bg); }
@@ -150,3 +151,22 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .rm-btn { min-height: 52px; padding: 0 14px; border-radius: 12px; border: 1px solid var(--line); background: rgba(26,27,34,.85); color: var(--text); font-size: 16px; }
 .rm-btn.primary { flex: 1; min-width: 0; background: var(--user); border-color: var(--user); color: var(--on-accent); font-weight: 700; box-shadow: 0 0 12px rgba(124,140,255,.4); }
 .rm-btn:disabled { opacity: .4; cursor: default; }
+
+/* 일행 · 공유 · 아는 노래로 알아보기 */
+.who-bar { display: flex; align-items: center; gap: 6px; margin-bottom: 10px; }
+.who-bar .chip { flex: 1; padding: 0 6px; }
+.btn.small { min-height: 40px; padding: 0 12px; font-size: 13px; color: var(--dim); flex: none; }
+.who-bar .btn.small:only-child { margin-left: auto; }
+.prow { display: flex; align-items: center; gap: 8px; padding: 8px 0; border-bottom: 1px solid var(--line); clear: both; }
+.prow .pinfo { flex: 1; min-width: 0; }
+.prow .pinfo b, .prow .pinfo small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.prow .pinfo small { color: var(--dim); font-size: 12px; }
+.prow .btn { width: 44px; padding: 0; flex: none; }
+.members { margin: 6px 0 10px; }
+.mrow { display: flex; gap: 10px; padding: 5px 0; font-size: 13px; border-bottom: 1px solid var(--line); }
+.mrow b { flex: none; max-width: 38%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mrow span { color: var(--dim); min-width: 0; }
+.sname { font-size: 17px; font-weight: 700; margin: 6px 0 2px; overflow-wrap: anywhere; }
+.qtitle { font-size: 18px; font-weight: 700; margin-top: 8px; overflow-wrap: anywhere; }
+.gbtns { display: flex; flex-direction: column; gap: 8px; margin-top: 14px; }
+.share-panel { margin-top: 8px; }

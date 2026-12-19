@@ -31,7 +31,8 @@
       k = clamp(user.high - hi0, -6, 0);
       over = Math.max(0, hi0 + k - user.high);
       under = 0;
-      if ((g == null || g === 'x') && over > 0) {
+      // 성별을 모르면: 키를 가장 낮춰도(-6) 넘칠 때만 −12 도 시도('judge' 와 같은 결과를 내려는 것)
+      if ((g == null || g === 'x') && over > 0 && song.high + o - 6 > user.high) {
         var hi1 = song.high - 12;
         var k1 = clamp(user.high - hi1, -6, 0);
         var over1 = Math.max(0, hi1 + k1 - user.high);
@@ -51,6 +52,81 @@
   function less(a, b) {
     for (var i = 0; i < a.length; i++) if (a[i] !== b[i]) return a[i] < b[i];
     return false;
+  }
+
+  // ---- 모둠 판정: 키는 모두 같고 옥타브는 사람마다 따로 ----
+  function statusOf(over, under, key) {
+    if (over === 0 && under === 0) return key === 0 ? 'ok' : 'shift';
+    if (over <= 2 && under <= 3) return 'challenge';
+    return 'hard';
+  }
+
+  // 키를 key 로 고정했을 때 그 사람에게 가장 좋은 옥타브
+  function judgeAtKey(song, user, key) {
+    var res = { status: 'unknown', key: key, octave: 0, over: 0, under: 0, headroom: 0, highOnly: false, avgPos: null };
+    if (song.high == null) return res;
+    var o, over, under;
+    if (song.low != null) {
+      var best = null;
+      [0, -12, 12].forEach(function (oo) {
+        var ov = Math.max(0, song.high + oo + key - user.high), un = Math.max(0, user.low - (song.low + oo + key));
+        var t = [ov, un, oo === 0 ? 0 : 1];
+        if (!best || less(t, best.t)) best = { t: t, o: oo, over: ov, under: un };
+      });
+      o = best.o; over = best.over; under = best.under;
+    } else {
+      res.highOnly = true;
+      var g = song.gender;
+      o = 0;
+      if ((g === 'm' || g === 'f') && g !== user.voice) o = user.voice === 'm' ? -12 : 12;
+      over = Math.max(0, song.high + o + key - user.high);
+      under = 0;
+      // 성별을 모르면: 키를 가장 낮춰도(-6) 넘칠 때만 −12 도 시도('judge' 와 같은 결과를 내려는 것)
+      if ((g == null || g === 'x') && over > 0 && song.high + o - 6 > user.high) {
+        var over1 = Math.max(0, song.high - 12 + key - user.high);
+        if (over1 < over) { o = -12; over = over1; }
+      }
+    }
+    res.status = statusOf(over, under, key);
+    res.octave = o / 12; res.over = over; res.under = under;
+    res.headroom = user.high - (song.high + o + key);
+    if (song.avg != null && user.high > user.low) res.avgPos = (song.avg + o + key - user.low) / (user.high - user.low);
+    return res;
+  }
+
+  function judgeGroup(song, users) {
+    var res = { status: 'unknown', key: 0, octave: 0, over: 0, under: 0, headroom: 0, highOnly: false, avgPos: null, group: true, mixedOctave: false, members: [] };
+    if (song.high == null || !users || !users.length) {
+      res.members = (users || []).map(function (u) { return judgeAtKey(song, u, 0); });
+      return res;
+    }
+    var hi = song.low != null ? 6 : 0, best = null;
+    for (var k = -6; k <= hi; k++) {
+      var ms = users.map(function (u) { return judgeAtKey(song, u, k); });
+      var mo = 0, mu = 0, shifted = 0;
+      ms.forEach(function (m) { mo = Math.max(mo, m.over); mu = Math.max(mu, m.under); if (m.octave !== 0) shifted++; });
+      var t = [mo, mu, Math.abs(k), shifted, k];
+      if (!best || less(t, best.t)) best = { t: t, k: k, ms: ms, over: mo, under: mu };
+    }
+    var ms2 = best.ms, o0 = ms2[0].octave, mixed = ms2.some(function (m) { return m.octave !== o0; });
+    res.key = best.k; res.over = best.over; res.under = best.under;
+    res.status = statusOf(best.over, best.under, best.k);
+    res.mixedOctave = mixed; res.octave = mixed ? 0 : o0;
+    res.highOnly = ms2[0].highOnly;
+    res.headroom = Math.min.apply(null, ms2.map(function (m) { return m.headroom; }));
+    res.members = ms2;
+    return res;
+  }
+
+  // 한 사람에게 어떤지 짧은 한 줄
+  function memberText(r) {
+    if (r.status === 'unknown') return '';
+    var oct = r.octave < 0 ? '한 옥타브 낮춰' : r.octave > 0 ? '한 옥타브 높여' : '';
+    if (r.over === 0 && r.under === 0) return oct ? oct + ' 부르면 맞아요' : '잘 맞아요';
+    var parts = [];
+    if (r.over > 0) parts.push('최고음이 반음 ' + r.over + '개 높');
+    if (r.under > 0) parts.push('최저음이 반음 ' + r.under + '개 낮');
+    return (oct ? oct + '도 ' : '') + parts.join('고 ') + '아요';
   }
 
   function label(r) {
@@ -101,7 +177,7 @@
     return Math.abs(a.headroom - 2) - Math.abs(b.headroom - 2);
   }
 
-  var Fit = { judge: judge, label: label, explain: explain, compare: compare };
+  var Fit = { judge: judge, label: label, explain: explain, compare: compare, judgeAtKey: judgeAtKey, judgeGroup: judgeGroup, memberText: memberText };
   if (typeof window !== 'undefined') window.Fit = Fit;
   if (typeof module !== 'undefined') module.exports = Fit;
 })();
