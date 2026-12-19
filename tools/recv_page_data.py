@@ -2,11 +2,16 @@
 
 쓰는 법:
     python tools/recv_page_data.py            # 30분 뒤 스스로 꺼진다
+    python tools/recv_page_data.py --out db/private --minutes 120 --boot db/private/boot.html
+        --out      받을 폴더(기본 db/raw). 공개하면 안 되는 원문은 db/private(깃 무시)로 받는다
+        --minutes  스스로 꺼질 때까지의 분
+        --boot     GET /boot 로 내줄 시동 쪽(tools/namu_song_docs.py boot 가 만든 것)
     브라우저 쪽에서: window.name = JSON 문자열; location.href = 'http://127.0.0.1:8765/grab?name=<파일이름>'
     끄기: http://127.0.0.1:8765/quit
 
 쪽 내용을 대화(모델)를 거치지 않고 바로 파일로 옮기려고 만든 것이다.
 """
+import argparse
 import http.server
 import json
 import pathlib
@@ -17,6 +22,7 @@ import urllib.parse
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 OUT = ROOT / "db" / "raw"
 PORT = 8765
+BOOT = None
 
 PAGE = """<!doctype html><meta charset="utf-8"><title>WAIT</title><body>받는 중…<script>
 (async () => {
@@ -46,6 +52,8 @@ class Handler(http.server.BaseHTTPRequestHandler):
         path = urllib.parse.urlparse(self.path).path
         if path == "/grab":
             self._send(200, PAGE, "text/html; charset=utf-8")
+        elif path == "/boot" and BOOT and BOOT.is_file():
+            self._send(200, BOOT.read_bytes(), "text/html; charset=utf-8")
         elif path == "/quit":
             self._send(200, b"bye")
             threading.Thread(target=self.server.shutdown, daemon=True).start()
@@ -75,8 +83,16 @@ class Handler(http.server.BaseHTTPRequestHandler):
 
 
 def main():
+    global OUT, BOOT
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--out", default=str(OUT))
+    ap.add_argument("--minutes", type=float, default=30)
+    ap.add_argument("--boot", default="")
+    args = ap.parse_args()
+    OUT = pathlib.Path(args.out).resolve()
+    BOOT = pathlib.Path(args.boot).resolve() if args.boot else None
     server = http.server.ThreadingHTTPServer(("127.0.0.1", PORT), Handler)
-    timer = threading.Timer(30 * 60, server.shutdown)
+    timer = threading.Timer(args.minutes * 60, server.shutdown)
     timer.daemon = True                     # /quit 로 끄면 프로세스도 바로 끝나게
     timer.start()
     server.serve_forever()

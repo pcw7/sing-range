@@ -41,6 +41,8 @@
 | `db/tj_lookup.csv` | 위키 목록의 차트 밖 곡에 TJ 곡 검색으로 붙인 노래방 번호 (`tools/lookup_tj.py` 가 만든다) |
 | `db/chart/` | TJ미디어 인기차트 원본 |
 | `db/raw/`, `db/namu_ranges.csv` | 나무위키 음역 목록 원본과 그것을 한 표로 편 것 |
+| `db/inbox/` | 따로 찾은 음역 값 (출처 주소가 있는 표). `tools/merge_inbox.py` 로 `db/songs.csv` 에 넣는다 |
+| `db/private/` | 받은 원문을 잠깐 두는 곳 — **깃에 올리지 않는다** (`.gitignore`) |
 | `db/artist_gender.csv` | 가수 성별 표 — Claude 가 아는 대로 적은 값. 모르는 가수는 `db/todo_gender.csv` 에 남는다 |
 | `tools/` | 자료를 받고 합치는 스크립트 |
 | `tests/` | `node tests/run.js` |
@@ -56,6 +58,28 @@ python tools/build_data.py         # db/ → site/data/data.js
 node tests/run.js
 bash tools/smoke.sh                 # 창 없는 크롬 · 엣지로 앱을 한 바퀴 돌려 본다 (있을 때만)
 ```
+
+### 빈 차트 곡을 나무위키 곡 문서에서 찾기
+
+음역이 빈 차트 곡(`db/todo_missing.csv`)의 곡 문서를 브라우저 탭 하나로 차례로 열어 음역 값을 찾는다.
+나무위키는 쪽을 브라우저에서 그리므로 스크립트로 바로 받을 수 없고, 열려 있는 탭 안에서 읽어야 한다.
+
+```
+python -X utf8 tools/namu_song_docs.py boot                      # 곡 목록 + 훑개 코드 → db/private/boot.html
+python -X utf8 tools/recv_page_data.py --out db/private --minutes 120 --boot db/private/boot.html
+#  탭: http://127.0.0.1:8765/boot 를 열었다가 → 같은 탭을 나무위키 문서로 옮기고 → 탭의 JS 로
+#      var b = JSON.parse(window.name); sessionStorage.setItem('sr.songs', JSON.stringify(b.songs));
+#      sessionStorage.setItem('sr.code', b.code); (0,eval)(b.code);
+#      await SR.run(25000)      ← DONE 이 나올 때까지 되풀이 (문서 사이 2초 남짓, 합쳐 880쪽까지)
+#      SR.finish('http://127.0.0.1:8765/grab?name=song_docs')
+python -X utf8 tools/namu_song_docs.py distill                   # 음 이름이 보이는 글귀만 → db/private/song_docs_values.md
+```
+
+- 곡마다 `/w/<제목>` 을 열고, 가수가 본문에 없거나 값이 안 보일 때만 그 문서에 걸린 `제목(…)` 문서를 두 개까지 더 연다.
+- 그려지지 않는 쪽이 세 번 이어지면 막힌 것으로 보고 멈춘다(`BLOCKED`). 캡차나 차단을 돌아가지 않는다.
+- 추린 글귀에서 **누구의 값인지**(원곡 · 리메이크), **진성인지**는 사람이 가려 `db/inbox/namu_song_docs.csv` 에 넣는다.
+  근거 칸에는 원문을 옮기지 않고 짧게 다시 쓴다.
+- 받은 원문은 `db/private/` 밖으로 내지 않는다 — 쪽에 섞인 지역 맞춤 광고 글이 글귀에 딸려 온다.
 
 ## 배포 (GitHub Pages)
 
