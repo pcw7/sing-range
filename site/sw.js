@@ -17,7 +17,7 @@ function assetUrls(html) {
 
 if (typeof self !== 'undefined' && self.registration && typeof self.addEventListener === 'function') {
   (function () {
-    var SCOPE = self.registration.scope;   // 예: https://계정.github.io/singrange/
+    var SCOPE = self.registration.scope;   // 예: https://계정.github.io/sing-range/
 
     function abs(rel) { return new URL(rel, SCOPE).href; }
     function okOnly(res) { if (!res || !res.ok) throw new Error('응답 ' + (res && res.status)); return res; }

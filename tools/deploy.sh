@@ -4,7 +4,7 @@
 # 커밋하지 않은 변경이 있거나 도장이 낡았으면 멈춘다(먼저 `python -X utf8 tools/stamp_assets.py` 후 커밋).
 set -euo pipefail
 cd "$(dirname "$0")/.."
-BASE="https://pcw7.github.io/singrange"
+BASE="https://pcw7.github.io/sing-range"
 
 node tests/run.js | tail -1
 # 창 없는 브라우저로 앱을 한 바퀴(브라우저가 없으면 건너뛴다). 끄려면 SKIP_SMOKE=1 bash tools/deploy.sh
@@ -22,7 +22,7 @@ HEAD_SHA=$(git ls-remote origin refs/heads/gh-pages | cut -c1-40)
 
 status=""
 for _ in $(seq 1 30); do
-  status=$(gh api repos/pcw7/singrange/pages/builds/latest --jq '.status + " " + .commit' 2>/dev/null || true)
+  status=$(gh api repos/pcw7/sing-range/pages/builds/latest --jq '.status + " " + .commit' 2>/dev/null || true)
   [ "$status" = "built $HEAD_SHA" ] && break
   sleep 6
 done

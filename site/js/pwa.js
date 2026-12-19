@@ -27,6 +27,35 @@
     } catch (e) { return Promise.resolve(false); }
   }
 
+  // 저장소 이름을 바꾸기 전의 주소(…/singrange/)에 남은 서비스 워커와 그 캐시 항목을 치운다(2026-12 에 sing-range 로 바꿨다).
+  // 그대로 두면 옛 주소가 캐시의 옛 판으로 계속 열려, 자료가 갱신되지 않는 것을 알아채기 어렵다.
+  // 같은 출처(계정.github.io)를 쓰는 다른 프로젝트의 것은 건드리지 않는다 — 범위가 정확히 옛 주소인 워커와 그 경로 아래의 캐시 항목만.
+  var OLD_HOME = '/singrange/';
+  function pathOf(u) { try { return new URL(u).pathname; } catch (e) { return ''; } }
+  function dropOldHome(sw, loc, caches) {
+    var jobs = [];
+    try {
+      if (!loc || String(loc.pathname).indexOf(OLD_HOME) === 0) return Promise.resolve();
+      if (sw && sw.getRegistrations) {
+        jobs.push(sw.getRegistrations().then(function (rs) {
+          return Promise.all(rs.filter(function (r) { return pathOf(r.scope) === OLD_HOME; }).map(function (r) { return r.unregister(); }));
+        }));
+      }
+      if (caches && caches.keys) {
+        jobs.push(caches.keys().then(function (ks) {
+          return Promise.all(ks.filter(function (k) { return k.indexOf('singrange-') === 0; }).map(function (k) {
+            return caches.open(k).then(function (c) {
+              return c.keys().then(function (qs) {
+                return Promise.all(qs.filter(function (q) { return pathOf(q.url).indexOf(OLD_HOME) === 0; }).map(function (q) { return c.delete(q); }));
+              });
+            });
+          }));
+        }));
+      }
+    } catch (e) {}
+    return Promise.all(jobs).then(function () {}, function () {});
+  }
+
   if (G && G.addEventListener) {
     G.addEventListener('beforeinstallprompt', function (e) { e.preventDefault(); deferred = e; notify(); });
     G.addEventListener('appinstalled', function () { deferred = null; notify(); });
@@ -39,6 +68,7 @@
     if (sw && loc && ((loc.protocol === 'https:' && !local) || devOn)) {
       G.addEventListener('load', function () {
         try { sw.register('./sw.js').catch(function () {}); } catch (e) {}
+        dropOldHome(sw, loc, G.caches);
       });
     } else if (sw && local && sw.getRegistrations) {
       try {
@@ -51,7 +81,7 @@
     }
   }
 
-  var api = { canInstall: canInstall, install: install, isStandalone: isStandalone, isIOS: isIOS, onChange: onChange };
+  var api = { canInstall: canInstall, install: install, isStandalone: isStandalone, isIOS: isIOS, onChange: onChange, dropOldHome: dropOldHome };
   if (G) G.PWA = api;
   if (typeof module !== 'undefined') module.exports = api;
 })();

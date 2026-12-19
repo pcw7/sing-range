@@ -161,4 +161,32 @@ module.exports = function (test, assert) {
       assert.strictEqual(sw.fire('fetch', { method: 'GET', mode: 'cors', url: 'https://other.test/a.js?v=1' }).answer, null, '다른 출처는 넘긴다');
     } finally { sw.restore(); }
   });
+
+  test('PWA: 옛 주소(/singrange/)에 남은 워커와 캐시 항목만 치운다', async function () {
+    var pwa = require('../site/js/pwa.js');
+    var gone = [], deleted = [], opened = [];
+    function reg(scope) { return { scope: scope, unregister: function () { gone.push(scope); return Promise.resolve(true); } }; }
+    var sw = { getRegistrations: function () {
+      return Promise.resolve([reg('https://x.github.io/singrange/'), reg('https://x.github.io/sing-range/'),
+        reg('https://x.github.io/singrange/sub/'), reg('https://x.github.io/other/')]);
+    } };
+    var entries = ['https://x.github.io/singrange/', 'https://x.github.io/singrange/js/app.js?v=1', 'https://x.github.io/sing-range/js/app.js?v=1'];
+    var cache = {
+      keys: function () { return Promise.resolve(entries.map(function (u) { return { url: u }; })); },
+      delete: function (q) { deleted.push(q.url); return Promise.resolve(true); }
+    };
+    var caches = {
+      keys: function () { return Promise.resolve(['singrange-v1', 'other-v1']); },
+      open: function (k) { opened.push(k); return Promise.resolve(cache); }
+    };
+    await pwa.dropOldHome(sw, { pathname: '/sing-range/' }, caches);
+    assert.deepStrictEqual(gone, ['https://x.github.io/singrange/'], '범위가 정확히 옛 주소인 워커만');
+    assert.deepStrictEqual(opened, ['singrange-v1'], '이 앱의 캐시만 연다');
+    assert.deepStrictEqual(deleted, entries.slice(0, 2), '옛 경로의 항목만 지운다');
+    gone = []; deleted = [];
+    await pwa.dropOldHome(sw, { pathname: '/singrange/' }, caches);      // 옛 주소에서 열렸으면 아무것도 하지 않는다
+    assert.deepStrictEqual([gone, deleted], [[], []]);
+    await pwa.dropOldHome(null, null, null);                             // 없는 환경에서도 조용히
+    await pwa.dropOldHome({ getRegistrations: function () { return Promise.reject(new Error('x')); } }, { pathname: '/a/' }, null);
+  });
 };

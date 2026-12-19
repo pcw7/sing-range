@@ -3,8 +3,8 @@
 노래방에서 휴대폰으로 여는 웹앱. 내 음역(최저음 ~ 최고음)을 넣으면 노래방 인기곡 가운데 내 음역에 맞는 곡을
 인기순으로 보여 주고, 곡마다 원키로 되는지 · 몇 키를 조절하면 되는지 알려 준다.
 
-- 사이트: https://pcw7.github.io/singrange/
-- 저장소: https://github.com/pcw7/singrange
+- 사이트: https://pcw7.github.io/sing-range/
+- 저장소: https://github.com/pcw7/sing-range
 
 ## 할 수 있는 것
 
