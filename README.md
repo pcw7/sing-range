@@ -57,6 +57,7 @@ python tools/import_namu.py        # 위키 목록 → db/songs.csv 의 '나무�
 python tools/build_data.py         # db/ → site/data/data.js
 node tests/run.js
 bash tools/smoke.sh                 # 창 없는 크롬 · 엣지로 앱을 한 바퀴 돌려 본다 (있을 때만)
+node tools/fit_compare.js HEAD      # (판정 규칙을 고칠 때) 옛 커밋과 지금의 판정을 여섯 음역에서 견준다
 ```
 
 ### 빈 차트 곡을 나무위키 곡 문서에서 찾기

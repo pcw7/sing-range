@@ -84,39 +84,66 @@ MIDI 번호로 다룬다(C4 = 60). 화면에는 한국식 옥타브 표기를 �
 ## 6. 맞춤 판정 — `Fit`
 
 노래방 기계의 키 조절은 반음 단위이고, 여기서는 **−6 ~ +6** 까지만 쓴다. 다른 성별의 곡은 한 옥타브 낮춰(높여) 부르는
-것도 고려한다.
+것도 고려한다. 최저음을 모르는 다른 성별의 곡은 음역 폭을 어림해 같은 방식으로 판정한다(2-나).
 
 ```
-Fit.judge(song, user) → { status, key, octave, over, under, headroom, highOnly, avgPos }
+Fit.judge(song, user) → { status, key, octave, over, under, underRaw, headroom, highOnly, lowGuess, avgPos }
 
   user   = { low, high, voice }      voice: 'm' 남성 음역 · 'f' 여성 음역
   status = 'ok' 원키 · 'shift' 키 조절 · 'challenge' 도전 · 'hard' 어려움 · 'unknown' 자료 없음
   key    = 권하는 키 조절 (−6..+6, 0 이면 원키)
   octave = −1 한 옥타브 낮춰 부르기 · 0 그대로 · +1 한 옥타브 높여 부르기
   over   = 권한 대로 불러도 내 최고음을 넘는 반음 수
-  under  = 내 최저음보다 내려가는 반음 수 (최저음을 모르는 곡은 0)
+  under  = 내 최저음보다 내려가는 반음 수 (최저음을 모르고 어림도 하지 않는 곡은 0. 어림한 곡은 2반음을 봐준 값)
+  underRaw = 봐주기 전의 under (어림하지 않은 곡은 under 와 같다)
   headroom = 내 최고음 − (조절한 뒤 곡의 최고음)
-  highOnly = 최저음 자료가 없어 최고음만으로 판정했는가
+  highOnly = 최저음 자료가 없는가
+  lowGuess = 최저음 자료가 없어 음역 폭으로 어림한 최저음을 썼는가 (곡과 사용자의 성별이 다를 때 — 2-나)
   avgPos = 평균음이 내 음역의 어디쯤인가 (0 = 내 최저음, 1 = 내 최고음). 평균음이 없으면 null
 ```
 
 판정 순서 (o 는 옥타브 이동 반음 수, k 는 키 조절):
 
 0. `song.high` 가 없으면 `status = 'unknown'` (나머지 값은 0 · null).
-1. **최저음을 아는 곡**: o ∈ {0, −12, +12} 와 k ∈ {−6 … +6} 의 모든 조합에 대해
+1. **최저음을 아는 곡** (어림한 곡도 이 순서로 본다 — 2-나): o ∈ {0, −12, +12} 와 k ∈ {−6 … +6} 의 모든 조합에 대해
    `hi = high + o + k`, `lo = low + o + k`, `over = max(0, hi − user.high)`, `under = max(0, user.low − lo)` 를 구하고
    가장 좋은 조합을 고른다. 비교는 앞의 것이 우선이다:
-   ⓪ 등급이 낮다 ① 벗어난 양 `2 × over + under` 가 작다 ② over 가 작다 ③ |k| 가 작다 ④ o 가 0 이다 ⑤ k 가 작다(낮추는 쪽).
+   ⓪ 등급이 낮다 ① 벗어난 양 `2 × over + under` 가 작다 ② over 가 작다 ③ underRaw 가 작다 ④ |k| 가 작다 ⑤ o 가 0 이다
+   ⑥ k 가 작다(낮추는 쪽). ③ 은 어림한 곡에서만 갈린다(최저음을 아는 곡은 underRaw 가 under 와 같아 앞에서 이미 정해진다).
    등급은 `over == 0 && under == 0` 이면 0, `over <= 2 && under <= 3` 이면 1, 그 밖은 2 다(3번의 status 와 같은 경계).
    등급을 먼저 보는 까닭: over 부터 줄이면 '넘침 0 · 모자람 5'(어려움)를 고르느라 '넘침 2 · 모자람 3'(도전)을 놓친다
    (2026-12-20 에 바꿈 — 최저음을 아는 곡 중 프리셋마다 1~12곡이 '어려움'에서 '도전'으로 옮겨 갔다).
    벗어난 양을 함께 보는 까닭: over 만 먼저 줄이면 옥타브를 고를 때 '넘침 3 · 모자람 2' 대신 한 옥타브 내린
    '넘침 0 · 모자람 14' 를 고른다. 넘침을 두 배로 치므로 같은 옥타브 안에서는 전과 같이 넘침부터 줄어든다
    (전체 판정의 결과는 그대로이고, 키를 고정한 판정의 옥타브만 11% 쯤 달라졌다).
-2. **최저음을 모르는 곡**: 최고음만 본다(`highOnly = true`, `under = 0`).
-   - o: `song.gender` 가 'm' 또는 'f' 이고 `user.voice` 와 다르면 — 사용자가 'm' 이면 −12, 'f' 이면 +12. 그 밖에는 0.
-   - `hi0 = high + o`, `k = clamp(user.high − hi0, −6, 0)` (높으면 낮추기만 한다), `over = max(0, hi0 + k − user.high)`.
-   - `song.gender` 가 null 또는 'x' 이고 over > 0 이면, o = −12 로 한 번 더 계산해서 over 가 더 작을 때 그쪽을 쓴다.
+2. **최저음을 모르는 곡** (`highOnly = true`). 곡과 사용자의 성별에 따라 둘로 나뉜다.
+   - **2-가. 성별이 같거나 곡의 성별을 모를 때** — 최고음만 본다(`under = 0`, o = 0).
+     `k = clamp(user.high − high, −6, 0)` (높으면 낮추기만 한다), `over = max(0, high + k − user.high)`.
+     `song.gender` 가 null 또는 'x' 이고 −6 키로도 넘치면(`high − 6 > user.high`) o = −12 로 한 번 더 계산해서
+     over 가 더 작을 때 그쪽을 쓴다.
+   - **2-나. 곡의 성별('m' · 'f')이 사용자와 다를 때** — 최저음을 어림해(`lowGuess = true`) 1번과 같이 모든 조합을 본다.
+     `low = high − min(GUESS_SPAN[song.gender], user.high − user.low)` — 폭은 남성 곡 19반음 · 여성 곡 17반음으로 어림하되,
+     사용자의 음역 폭보다 넓게 잡지 않는다. 그리고 어림값이므로 내 최저음보다 `GUESS_SLACK = 2` 반음까지 낮은 것은 벗어난
+     것으로 치지 않는다: `underRaw = max(0, user.low − lo)`, `under = max(0, underRaw − 2)`. 등급 · 벗어난 양 · status 에는
+     under 를 쓰고, 같은 값끼리 고를 때는 underRaw 가 작은 쪽(어림한 최저음까지 들어오는 쪽)을 먼저 고른다 — 봐주는 폭은
+     여유이지 기본값이 아니다. 이렇게 하면 `Fit.judge` 가 권하는 키에서는 어림한 최저음이 늘 내 음역 안에 들어와
+     (under = underRaw = 0) 상태가 최고음으로만 갈린다. 어림한 최저음이 모자라는 경우는 키를 고정한 판정
+     (`Fit.judgeAtKey` · 모둠)에서만 나온다.
+     - 바꾼 까닭(2026-12-20): 전에는 성별이 다르면 한 옥타브를 통째로 옮기고(−12 · +12) 키는 낮추기만 했다. 남성이 여성 곡을
+       부를 때는 맞지만, 여성이 남성 곡을 부를 때는 +12 가 너무 높아 대부분 '어려움'이 됐다(여 보통 음역에서 남성 곡 1,306곡 중
+       1,013곡). 실제 노래방에서는 키를 4~6개 올려 부른다. 옥타브를 옮길지 키를 올릴지 가리려면 낮은 쪽이 어디쯤인지 알아야
+       해서 폭을 어림한다.
+     - 폭의 근거: 자료에 최저음이 있는 남성 곡 222곡의 폭은 하위 25% 18 · 중앙 21 · 상위 25% 27, 여성 곡 45곡은 중앙 16 ·
+       상위 25% 17 이다(최저음 자료는 저음이 두드러진 곡 위주라 치우쳐 있다).
+     - 사용자 폭으로 막는 까닭: 막지 않으면 음역 폭이 17반음보다 좁은 여성에게 남성 곡이 모두 '도전'이 된다(폭 16 에서
+       1,306곡 중 1,302곡). 어림만으로 '안 맞는다'고 하지 않고, 최고음만 보는 2-가와 기준을 맞춘다.
+     - 결과(최고음 있는 1,950곡 · 대략 고르기의 여섯 음역): 대상이 아닌 곡은 한 곡도 달라지지 않는다. 남성 음역에서 여성 곡
+       338곡은 1 · 1 · 3곡만 달라진다(여전히 한 옥타브 낮춰 부른다). 여성 음역에서 남성 곡 1,306곡의 원키 · 키 조절 · 도전 ·
+       어려움은 낮은 편 0·1·1·1304 → 179·1123·0·4, 보통 1·5·287·1013 → 145·1157·0·4, 높은 편 2·506·349·449 → 124·1178·0·4.
+       다시 볼 때: `node tools/fit_compare.js <옛 커밋>` (옛 판정과 지금 판정을 같은 곡에 돌려 견준다).
+     - 한계: 실제 최저음을 모르므로 다른 성별의 곡은 거의 모두 '원키' 나 '키 조절'로 나온다(곡마다 다른 것은 권하는 키다).
+       사용자의 음역 폭이 어림한 폭 이하이면 권하는 키에서 곡의 최고음이 내 최고음에 딱 맞는다(여유 0).
+       화면에는 어림했다는 말을 붙인다.
 3. status: `over == 0 && under == 0` 이면 k 가 0 일 때 `'ok'`, 아니면 `'shift'`.
    그렇지 않고 `over <= 2 && under <= 3` 이면 `'challenge'`, 나머지는 `'hard'`.
 4. `octave = o / 12`, `headroom = user.high − (high + o + k)`.
@@ -127,13 +154,16 @@ Fit.judge(song, user) → { status, key, octave, over, under, headroom, highOnly
   octave 가 0 이 아니면 `"−2키 · 옥타브↓"` 처럼 덧붙인다(↑ 는 높여 부르기).
 - `Fit.explain(result, song, user)` → 상세 화면에 쓸 한두 문장. 예: "키를 2개 낮추면 최고음이 내 최고음(2옥타브 솔)에
   딱 맞아요.", "원곡보다 한 옥타브 낮춰 부르면 원키로 돼요.", "키를 6개 낮춰도 최고음이 반음 1개 높아요.",
-  highOnly 이면 "최저음 자료가 없어 최고음만으로 판단했어요." 를 덧붙인다.
+  "키를 5개 올리면 최고음이 내 최고음(3옥타브 레)에 딱 맞아요."(어림한 곡은 아는 쪽인 최고음으로 말한다).
+  lowGuess 이면 "최저음 자료가 없어 흔한 음역 폭으로 어림했어요." 를, 그 밖의 highOnly 이면 "최저음 자료가 없어 최고음만으로
+  판단했어요." 를 덧붙인다. 어림한 최저음이 모자랄 때(키를 고정한 판정)는 "최저음이 반음 3개쯤 낮을 것 같아요" 처럼 쓴다.
 - `Fit.compare(a, b)` → '잘 맞는 순' 정렬용. status 순서(ok, shift, challenge, hard, unknown) → |key| 작은 순 →
   |headroom − 2| 작은 순(내 최고음보다 살짝 낮은 곡이 가장 부르기 좋다).
 
 ### 시험할 경우 (tests/run.js 에 그대로 넣는다)
 
-사용자 U = `{low: 43, high: 67, voice: 'm'}`, W = `{low: 55, high: 76, voice: 'f'}`.
+사용자 U = `{low: 43, high: 67, voice: 'm'}`, W = `{low: 55, high: 76, voice: 'f'}`,
+WN = `{low: 55, high: 74, voice: 'f'}`(여 보통), WL = `{low: 52, high: 69, voice: 'f'}`(여 낮은 편).
 
 | # | 사용자 | 곡 | 기대 |
 |---|---|---|---|
@@ -143,12 +173,20 @@ Fit.judge(song, user) → { status, key, octave, over, under, headroom, highOnly
 | 4 | U | low 57, high 76, gender f | ok, key 0, octave −1, headroom 3 |
 | 5 | U | low 47, high 74 | challenge, key +5, octave −1, over 0, under 3 |
 | 6 | U | high 74, gender m | challenge, key −6, octave 0, over 1, highOnly |
-| 7 | U | high 69, gender m | shift, key −2, highOnly |
-| 8 | U | high 76, gender f | ok, key 0, octave −1, highOnly |
+| 7 | U | high 69, gender m | shift, key −2, highOnly, lowGuess 아님 |
+| 8 | U | high 76, gender f | ok, key 0, octave −1, highOnly, lowGuess |
 | 9 | U | high 없음 | unknown |
-| 10 | W | high 69, gender m | shift, key −5, octave +1, highOnly |
-| 11 | U | high 79, gender 없음 | ok, key 0, octave −1, highOnly |
+| 10 | W | high 69, gender m | shift, key +5, octave 0, headroom 2, highOnly, lowGuess |
+| 11 | U | high 79, gender 없음 | ok, key 0, octave −1, highOnly, lowGuess 아님 |
 | 12 | U | high 80, gender m | hard, key −6, over 7 |
+| 13 | WN | high 69, gender m | shift, key +5, octave 0, over 0, under 0, underRaw 0, headroom 0, lowGuess |
+| 14 | WN | high 62, gender m | ok, key 0, octave +1, lowGuess |
+| 15 | WL | high 69, gender m | ok, key 0, octave 0, underRaw 0, headroom 0, lowGuess (내 폭 17 이 어림한 폭 19 보다 좁다) |
+| 16 | `{low: 55, high: 70, voice: 'f'}` | high 69, gender m | shift, key +1, octave 0, under 0, headroom 0, lowGuess |
+| 17 | `{low: 57, high: 68, voice: 'f'}` | high 69, gender m | shift, key −1, octave 0, under 0, lowGuess |
+| 18 | WN | low 50, high 69, gender m | shift, key +5, octave 0, highOnly 아님, lowGuess 아님 |
+| 19 | WN | high 74, gender f | ok, key 0, octave 0, highOnly, lowGuess 아님 |
+| 20 | WN | high 74, gender 없음 | ok, key 0, octave 0, highOnly, lowGuess 아님 |
 
 ## 7. 화면
 
@@ -157,7 +195,7 @@ Fit.judge(song, user) → { status, key, octave, over, under, headroom, highOnly
 
 ### 내 음역 편집 (아래에서 올라오는 창)
 
-- 목소리: `남성 음역` / `여성 음역` (최저음 자료가 없는 곡의 옥타브 판단에 쓴다).
+- 목소리: `남성 음역` / `여성 음역` (최저음 자료가 없는 곡을 판정할 때 곡의 성별과 견준다 — 6절 2번).
 - 대략 고르기 — 버튼 6개 (값은 대략적인 것임을 적는다):
   남 · 낮은 편 40–62 / 남 · 보통 43–67 / 남 · 높은 편 45–71 / 여 · 낮은 편 52–69 / 여 · 보통 55–74 / 여 · 높은 편 57–77
 - 직접 고르기 — 최저음 · 최고음 각각 `−` `+` 단추로 반음씩. "2옥타브 솔 (G4)" 처럼 보여 준다.
@@ -251,9 +289,10 @@ Fit.judge(song, user) → { status, key, octave, over, under, headroom, highOnly
 
 ## 12. 일행 · 공유 링크 · 아는 노래로 추정 (묶음 3b)
 
-- 모둠 판정 `Fit.judgeGroup(song, users)`: 키는 모두 같고 옥타브는 사람마다 따로. 후보 키(최저음을 아는 곡 −6~+6, 모르면 −6~0)마다
-  구성원별 `Fit.judgeAtKey`(그 키에서 가장 좋은 옥타브 — [등급, 벗어난 양, 넘침, 옥타브를 옮겼는가] 순)를 구해
-  [등급, 벗어난 양, 가장 큰 넘침, |키|, 옥타브 옮긴 사람 수, 키]가 가장 작은 키를 고른다(등급 · 벗어난 양은 6절과 같다).
+- 모둠 판정 `Fit.judgeGroup(song, users)`: 키는 모두 같고 옥타브는 사람마다 따로. 후보 키(최저음을 알거나 어림해 쓰는 구성원이 있으면 −6~+6, 모두 최고음만 보면 −6~0)마다
+  구성원별 `Fit.judgeAtKey`(그 키에서 가장 좋은 옥타브 — [등급, 벗어난 양, 넘침, 봐주기 전의 모자람, 옥타브를 옮겼는가] 순)를 구해
+  [등급, 벗어난 양, 가장 큰 넘침, 봐주기 전의 가장 큰 모자람, |키|, 옥타브 옮긴 사람 수, 키]가 가장 작은 키를 고른다(등급 · 벗어난 양은
+  6절과 같다). 최저음은 구성원마다 따로 잡는다(6절 2번 — 같은 곡이라도 성별이 다른 구성원에게만 어림한 최저음을 쓴다).
   `Fit.judgeGroupAtKey(song, users, key)` 는 키를 고정한 모둠 판정이다(키 바꿔 보기용. judgeGroup 이 고른 키를 넣으면 같은 값).
   한 명이면 `Fit.judge` 와 같다. `mixedOctave` 는 옥타브가 갈린 경우, `members` 는 입력 순서대로. 한 줄 문구는 `Fit.memberText`.
 - 공유 링크 `Share`: 주소 `#r=m43-67&n=이름`(voice+최저-최고 MIDI, 이름은 URL 인코딩, 20자). # 뒤는 서버로 가지 않는다.
