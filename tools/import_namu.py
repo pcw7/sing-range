@@ -30,7 +30,7 @@ RAW = ROOT / "db" / "raw"
 ALL_CSV = ROOT / "db" / "namu_ranges.csv"
 GENDER_CSV = ROOT / "db" / "artist_gender.csv"
 NAMES = ["도", "도#", "레", "레#", "미", "파", "파#", "솔", "솔#", "라", "라#", "시"]
-VARIANT = re.compile(r"live|라이브|remix|리믹스|ver\b|ver\.|버전|acoustic|어쿠스틱|inst|cover|커버|콘서트|방송|무대", re.I)
+VARIANT = re.compile(r"live|라이브|remix|리믹스|ver\b|ver\.|버전|acoustic|어쿠스틱|inst|cover|커버|콘서트|방송|무대|\bmix\b|\bedit\b|remake|리메이크|재녹음|remaster|리마스터|version", re.I)
 
 # 같은 가수의 다른 표기 → 대표 꼴 (모두 squash 로 정규화한 꼴)
 ALIASES = {
@@ -48,6 +48,9 @@ ALIASES = {
     "있지": "itzy", "스트레이키즈": "straykids", "하이라이트": "highlight", "비스트": "beast",
     "브라운아이드소울": "browneyedsoul", "브라운아이즈": "browneyes", "볼빨간사춘기": "bol4",
     "잔나비": "jannabi", "자우림": "jaurim",
+    # TJ 표기와 위키 표기가 다른 것(db/raw/tj_search 캐시에서 같은 곡임을 확인한 것만)
+    "에이핑크": "apink", "아이즈원": "izone", "에이티즈": "ateez", "테이": "tei",
+    "티파니영": "티파니", "skinnybrown": "스키니브라운", "k2김성면": "김성면",
 }
 
 # 그룹의 구성원 이름으로 적힌 줄을 그룹 곡과 맞추기 위한 표 (구성원 → 그룹). 제목까지 같아야 맞은 것으로 친다.
@@ -62,6 +65,9 @@ MEMBER_OF = {
     "정동하": ["부활"], "배기성": ["can"], "이종원": ["can"], "전인혁": ["야다"], "김혁건": ["thecross"],
     "고유진": ["flower"], "오진성": ["izi"], "임재욱": ["포지션"], "김성면": ["k2"], "이재훈": ["쿨"],
     "김태우": ["god"], "정용화": ["cnblue"],
+    # 캐시에서 TJ 가 그룹 이름으로 올린 같은 제목의 곡이 확인된 구성원
+    "김종국": ["터보"], "제시카": ["girlsgeneration"], "닝닝": ["aespa"], "윈터": ["aespa"],
+    "릴리": ["nmixx"], "나르샤": ["브라운아이드걸스"], "한승연": ["카라"],
 }
 
 
@@ -90,6 +96,9 @@ def artist_tokens(text):
     text = unicodedata.normalize("NFKC", text or "").lower()
     parts = re.split(r"[()\[\]·•・,&/+]|feat\.?|narr\.?|prod\.?|with\b", text)
     tokens = {ALIASES.get(t, t) for t in ({squash(p) for p in parts} - {""})}
+    whole = squash(text)                                # "(G)I-DLE" 처럼 괄호가 이름 안에 있는 표기
+    if whole:
+        tokens.add(ALIASES.get(whole, whole))
     for t in list(tokens):
         tokens.update(MEMBER_OF.get(t, []))
     return tokens

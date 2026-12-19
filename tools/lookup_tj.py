@@ -104,6 +104,11 @@ def artist_query(artist):
     return re.sub(r"\s+", "", name)
 
 
+def plain_query(query):
+    """검색어에서 글자 · 숫자가 아닌 것을 모두 뺀다."""
+    return re.sub(r"[^0-9a-zA-Z가-힣ぁ-んァ-ヶ一-龥]", "", query)
+
+
 def targets():
     """최고음이 있고 차트와 맞지 않은 (제목, 가수, 변형 여부) 조합 — 중복 없이."""
     entries = []
@@ -213,6 +218,13 @@ def selftest():
         ("d 중복 번호 → 작은 번호", g("약속", "버즈"), [c(13034, "약속", "버즈"), c(9000, "약속 ", "버즈")], 9000, ["d:중복 번호"]),
         ("a+b+d", g("사랑", "가수"), [c(30, "사랑", "가수"), c(10, "사랑", "가수"), c(62000, "사랑", "가수", "mr"),
                                     c(40, "사랑(Live)", "가수")], 10, ["a:MR 제외", "b:변형 표기 제외", "d:중복 번호"]),
+        ("d 괄호 설명이 다르면 합치지 않음", g("사랑", "가수"), [c(1, "사랑", "가수"), c(2, "사랑 (Part.2)", "가수")], None, []),
+        ("가수 별칭: 구성원 → 그룹", g("선택", "김종국"), [c(7, "선택", "터보"), c(8, "선택", "백지영")], 7, []),
+        ("가수 별칭: 영문/한글 그룹명", g("꿈결처럼", "정은지(Apink)"), [c(9, "꿈결처럼", "에이핑크")], 9, []),
+        ("가수 표기: (G)I-DLE", g("I Want That", "민니((여자)아이들)"), [c(10, "I Want That", "(G)I-DLE")], 10, []),
+        ("가수 표기: Feat 꼬리", g("눈물", "플라워"), [c(11, "눈물", "플라워(Feat.누구)")], 11, []),
+        ("다른 가수의 같은 제목은 안 맞춤", g("선물", "김장훈"), [c(12, "선물", "멜로망스")], None, []),
+        ("기호 · 전각 차이는 제목 같음", g("다 알면서...", "A"), [c(13, "다 알면서", "A")], 13, []),
         ("끝까지 여럿", g("사랑", "가수"), [c(1, "사랑", "가수"), c(2, "사랑 (Part.2)", "가수")], None, []),
     ]
     bad = 0
@@ -250,6 +262,8 @@ def main():
     ap.add_argument("--seed", type=int, default=1)
     ap.add_argument("--artist-pass", action="store_true",
                     help="제목 검색이 꽉 찼는데 못 맞춘 줄만 가수 검색(strType=2)으로 한 번 더")
+    ap.add_argument("--punct-pass", action="store_true",
+                    help="검색 결과가 빈 줄 중 검색어에 기호(! ? . ' , & ~ 등)가 있던 것만 기호를 뺀 검색어로 한 번 더")
     ap.add_argument("--offline", action="store_true", help="요청을 보내지 않고 캐시만 읽는다")
     ap.add_argument("--selftest", action="store_true", help="후보 고르는 규칙 검사(요청 없음)")
     args = ap.parse_args()
@@ -292,7 +306,7 @@ def main():
                 print(f"오류가 {STOP_AFTER}번 이어져 멈춥니다.", file=sys.stderr)
             return None, err
 
-    rows, rule_cnt, full_none = [], collections.Counter(), []
+    rows, rule_cnt, full_none, empty_none = [], collections.Counter(), [], []
     for g in groups:
         items, err = get(search_query(g["title"]))
         base = [g["title"], g["artist"], ko(max(g["highs"]))]
@@ -304,8 +318,26 @@ def main():
         rows.append(row)
         for n in notes:
             rule_cnt[n.split(":")[0]] += 1
+        if row[3] == "none" and not items:
+            empty_none.append((len(rows) - 1, g))
         if row[3] == "none" and len(items) >= ROWS:
             full_none.append((len(rows) - 1, g))
+
+    if args.punct_pass:
+        todo = [(i, g, plain_query(search_query(g["title"]))) for i, g in empty_none]
+        todo = [t for t in todo if t[2] and t[2] != search_query(t[1]["title"])]
+        print(f"기호 빼고 다시 찾을 줄 {len(todo)} (고유 검색어 {len({t[2] for t in todo})}개)", file=sys.stderr)
+        done = 0
+        for idx, g, q in todo:
+            items, _ = get(q)
+            if items is None:
+                continue
+            row, notes = fill_row(g, items, rows[idx][:3], len(items) >= ROWS)
+            if row[3] != "none":
+                row[8] = ("기호를 뺀 검색어로 찾음 " + str(row[8])).strip()
+                rows[idx] = row
+                done += 1
+        print(f"기호 뺀 검색어로 새로 맞춘 줄 {done}", file=sys.stderr)
 
     title_need = state["need"]
     if args.artist_pass:
@@ -327,7 +359,7 @@ def main():
                 continue
             row, notes = fill_row(g, items, rows[idx][:3], False)
             if row[3] != "none":
-                row[5] = ("가수 검색으로 찾음 " + str(row[5])).strip()
+                row[8] = ("가수 검색으로 찾음 " + str(row[8])).strip()
                 rows[idx] = row
                 done += 1
                 for n in notes:
