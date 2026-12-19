@@ -105,7 +105,10 @@ Fit.judge(song, user) → { status, key, octave, over, under, headroom, highOnly
 1. **최저음을 아는 곡**: o ∈ {0, −12, +12} 와 k ∈ {−6 … +6} 의 모든 조합에 대해
    `hi = high + o + k`, `lo = low + o + k`, `over = max(0, hi − user.high)`, `under = max(0, user.low − lo)` 를 구하고
    가장 좋은 조합을 고른다. 비교는 앞의 것이 우선이다:
-   ① over 가 작다 ② under 가 작다 ③ |k| 가 작다 ④ o 가 0 이다 ⑤ k 가 작다(낮추는 쪽).
+   ⓪ 등급이 낮다 ① over 가 작다 ② under 가 작다 ③ |k| 가 작다 ④ o 가 0 이다 ⑤ k 가 작다(낮추는 쪽).
+   등급은 `over == 0 && under == 0` 이면 0, `over <= 2 && under <= 3` 이면 1, 그 밖은 2 다(3번의 status 와 같은 경계).
+   등급을 먼저 보는 까닭: over 부터 줄이면 '넘침 0 · 모자람 5'(어려움)를 고르느라 '넘침 2 · 모자람 3'(도전)을 놓친다
+   (2026-12-20 에 바꿈 — 최저음을 아는 곡 중 프리셋마다 1~12곡이 '어려움'에서 '도전'으로 옮겨 갔다).
 2. **최저음을 모르는 곡**: 최고음만 본다(`highOnly = true`, `under = 0`).
    - o: `song.gender` 가 'm' 또는 'f' 이고 `user.voice` 와 다르면 — 사용자가 'm' 이면 −12, 'f' 이면 +12. 그 밖에는 0.
    - `hi0 = high + o`, `k = clamp(user.high − hi0, −6, 0)` (높으면 낮추기만 한다), `over = max(0, hi0 + k − user.high)`.
@@ -243,7 +246,9 @@ Fit.judge(song, user) → { status, key, octave, over, under, headroom, highOnly
 ## 12. 일행 · 공유 링크 · 아는 노래로 추정 (묶음 3b)
 
 - 모둠 판정 `Fit.judgeGroup(song, users)`: 키는 모두 같고 옥타브는 사람마다 따로. 후보 키(최저음을 아는 곡 −6~+6, 모르면 −6~0)마다
-  구성원별 `Fit.judgeAtKey`(그 키에서 가장 좋은 옥타브)를 구해 [가장 큰 넘침, 가장 큰 모자람, |키|, 옥타브 옮긴 사람 수, 키]가 가장 작은 키를 고른다.
+  구성원별 `Fit.judgeAtKey`(그 키에서 가장 좋은 옥타브 — [등급, 넘침, 모자람, 옥타브를 옮겼는가] 순)를 구해
+  [등급, 가장 큰 넘침, 가장 큰 모자람, |키|, 옥타브 옮긴 사람 수, 키]가 가장 작은 키를 고른다(등급은 6절과 같다).
+  `Fit.judgeGroupAtKey(song, users, key)` 는 키를 고정한 모둠 판정이다(키 바꿔 보기용. judgeGroup 이 고른 키를 넣으면 같은 값).
   한 명이면 `Fit.judge` 와 같다. `mixedOctave` 는 옥타브가 갈린 경우, `members` 는 입력 순서대로. 한 줄 문구는 `Fit.memberText`.
 - 공유 링크 `Share`: 주소 `#r=m43-67&n=이름`(voice+최저-최고 MIDI, 이름은 URL 인코딩, 20자). # 뒤는 서버로 가지 않는다.
   `url(base, o)` 는 base 의 `?` 뒤와 `#` 뒤를 버린다(다른 앱이 붙인 추적 값을 받는 사람에게 넘기지 않는다. 이 앱은 `?` 값을 쓰지 않는다).

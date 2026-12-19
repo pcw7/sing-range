@@ -118,12 +118,14 @@ module.exports = function (test, assert) {
     SONGS.forEach(function (s, idx) {
       if (s.high == null || idx % 3 !== 1) return;
       cs.forEach(function (us) {
-        var g = Fit.judgeGroup(s, us), mine = [g.over, g.under, Math.abs(g.key)];
+        // 고르는 순서: [등급(0 음역 안 · 1 도전 · 2 그 밖), 가장 큰 넘침, 가장 큰 모자람, |키|]
+        var rk = function (o, n) { return (o === 0 && n === 0) ? 0 : (o <= 2 && n <= 3) ? 1 : 2; };
+        var g = Fit.judgeGroup(s, us), mine = [rk(g.over, g.under), g.over, g.under, Math.abs(g.key)];
         for (var k = -6; k <= (s.low != null ? 6 : 0); k++) {
           var mo = 0, mu = 0;
           us.forEach(function (u) { var m = Fit.judgeAtKey(s, u, k); mo = Math.max(mo, m.over); mu = Math.max(mu, m.under); });
-          var t = [mo, mu, Math.abs(k)];
-          var worse = t[0] < mine[0] || (t[0] === mine[0] && (t[1] < mine[1] || (t[1] === mine[1] && t[2] < mine[2])));
+          var t = [rk(mo, mu), mo, mu, Math.abs(k)], worse = false;
+          for (var i = 0; i < t.length; i++) { if (t[i] !== mine[i]) { worse = t[i] < mine[i]; break; } }
           assert.ok(!worse, s.tj + ' 키 ' + k + ' 가 더 좋음');
         }
       });

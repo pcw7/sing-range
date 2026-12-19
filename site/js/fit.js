@@ -4,6 +4,9 @@
   var ORDER = { ok: 0, shift: 1, challenge: 2, hard: 3, unknown: 4 };
 
   function clamp(v, a, b) { return Math.max(a, Math.min(b, v)); }
+  // 얼마나 부르기 좋은가: 0 = 음역 안, 1 = 도전(위로 2 · 아래로 3반음까지), 2 = 그 밖.
+  // 조합을 고를 때 이 등급을 가장 먼저 본다 — 넘침을 0 으로 만들려고 모자람을 크게 키우는 조합을 고르지 않기 위해서다.
+  function rankOf(over, under) { return (over === 0 && under === 0) ? 0 : (over <= 2 && under <= 3) ? 1 : 2; }
 
   function judge(song, user) {
     var res = { status: 'unknown', key: 0, octave: 0, over: 0, under: 0, headroom: 0, highOnly: false, avgPos: null };
@@ -17,7 +20,7 @@
         for (var kk = -6; kk <= 6; kk++) {
           var hi = song.high + oo + kk, lo = song.low + oo + kk;
           var ov = Math.max(0, hi - user.high), un = Math.max(0, user.low - lo);
-          var t = [ov, un, Math.abs(kk), oo === 0 ? 0 : 1, kk];
+          var t = [rankOf(ov, un), ov, un, Math.abs(kk), oo === 0 ? 0 : 1, kk];
           if (!best || less(t, best.t)) best = { t: t, o: oo, k: kk, over: ov, under: un };
         }
       });
@@ -70,7 +73,7 @@
       var best = null;
       [0, -12, 12].forEach(function (oo) {
         var ov = Math.max(0, song.high + oo + key - user.high), un = Math.max(0, user.low - (song.low + oo + key));
-        var t = [ov, un, oo === 0 ? 0 : 1];
+        var t = [rankOf(ov, un), ov, un, oo === 0 ? 0 : 1];
         if (!best || less(t, best.t)) best = { t: t, o: oo, over: ov, under: un };
       });
       o = best.o; over = best.over; under = best.under;
@@ -94,28 +97,50 @@
     return res;
   }
 
+  function emptyGroup() {
+    return { status: 'unknown', key: 0, octave: 0, over: 0, under: 0, headroom: 0, highOnly: false, avgPos: null, group: true, mixedOctave: false, members: [] };
+  }
+  // 키 k 에서 구성원마다 가장 좋은 옥타브를 골랐을 때의 모둠 값
+  function groupAt(song, users, k) {
+    var ms = users.map(function (u) { return judgeAtKey(song, u, k); });
+    var mo = 0, mu = 0, shifted = 0;
+    ms.forEach(function (m) { mo = Math.max(mo, m.over); mu = Math.max(mu, m.under); if (m.octave !== 0) shifted++; });
+    return { k: k, ms: ms, over: mo, under: mu, t: [rankOf(mo, mu), mo, mu, Math.abs(k), shifted, k] };
+  }
+  function fillGroup(res, g) {
+    var ms = g.ms, o0 = ms[0].octave, mixed = ms.some(function (m) { return m.octave !== o0; });
+    res.key = g.k; res.over = g.over; res.under = g.under;
+    res.status = statusOf(g.over, g.under, g.k);
+    res.mixedOctave = mixed; res.octave = mixed ? 0 : o0;
+    res.highOnly = ms[0].highOnly;
+    res.headroom = Math.min.apply(null, ms.map(function (m) { return m.headroom; }));
+    res.members = ms;
+    return res;
+  }
+
   function judgeGroup(song, users) {
-    var res = { status: 'unknown', key: 0, octave: 0, over: 0, under: 0, headroom: 0, highOnly: false, avgPos: null, group: true, mixedOctave: false, members: [] };
+    var res = emptyGroup();
     if (song.high == null || !users || !users.length) {
       res.members = (users || []).map(function (u) { return judgeAtKey(song, u, 0); });
       return res;
     }
     var hi = song.low != null ? 6 : 0, best = null;
     for (var k = -6; k <= hi; k++) {
-      var ms = users.map(function (u) { return judgeAtKey(song, u, k); });
-      var mo = 0, mu = 0, shifted = 0;
-      ms.forEach(function (m) { mo = Math.max(mo, m.over); mu = Math.max(mu, m.under); if (m.octave !== 0) shifted++; });
-      var t = [mo, mu, Math.abs(k), shifted, k];
-      if (!best || less(t, best.t)) best = { t: t, k: k, ms: ms, over: mo, under: mu };
+      var g = groupAt(song, users, k);
+      if (!best || less(g.t, best.t)) best = g;
     }
-    var ms2 = best.ms, o0 = ms2[0].octave, mixed = ms2.some(function (m) { return m.octave !== o0; });
-    res.key = best.k; res.over = best.over; res.under = best.under;
-    res.status = statusOf(best.over, best.under, best.k);
-    res.mixedOctave = mixed; res.octave = mixed ? 0 : o0;
-    res.highOnly = ms2[0].highOnly;
-    res.headroom = Math.min.apply(null, ms2.map(function (m) { return m.headroom; }));
-    res.members = ms2;
-    return res;
+    return fillGroup(res, best);
+  }
+
+  // 키를 key 로 고정했을 때의 모둠 판정 (키 바꿔 보기용). judgeGroup 이 고른 키를 넣으면 judgeGroup 과 같은 값이 나온다.
+  function judgeGroupAtKey(song, users, key) {
+    var res = emptyGroup();
+    res.key = key;
+    if (song.high == null || !users || !users.length) {
+      res.members = (users || []).map(function (u) { return judgeAtKey(song, u, key); });
+      return res;
+    }
+    return fillGroup(res, groupAt(song, users, key));
   }
 
   // 한 사람에게 어떤지 짧은 한 줄
@@ -177,7 +202,7 @@
     return Math.abs(a.headroom - 2) - Math.abs(b.headroom - 2);
   }
 
-  var Fit = { judge: judge, label: label, explain: explain, compare: compare, judgeAtKey: judgeAtKey, judgeGroup: judgeGroup, memberText: memberText };
+  var Fit = { judge: judge, label: label, explain: explain, compare: compare, judgeAtKey: judgeAtKey, judgeGroup: judgeGroup, judgeGroupAtKey: judgeGroupAtKey, memberText: memberText };
   if (typeof window !== 'undefined') window.Fit = Fit;
   if (typeof module !== 'undefined') module.exports = Fit;
 })();
