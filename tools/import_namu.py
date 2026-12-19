@@ -1,0 +1,302 @@
+"""나무위키 음역 목록(db/raw/namu_*.json)을 읽어 두 가지를 만든다.
+
+  1) db/namu_ranges.csv — 목록 전체를 한 표로 (가수 · 제목 · 최저음 · 최고음 · 발성 · 성별 · 문서)
+  2) db/songs.csv       — 차트 곡과 제목 · 가수가 맞는 것에 TJ 번호를 붙여 넣는다
+
+songs.csv 에서 출처가 '나무위키'로 시작하지 않는 줄(직접 넣은 값)은 건드리지 않고, 그 곡은 덮어쓰지 않는다.
+성별 칸은 db/artist_gender.csv (가수,성별) 가 있으면 그것으로 채운다.
+
+사용: python tools/import_namu.py [--near]     # --near: 제목은 같은데 가수가 안 맞은 것 보기
+"""
+import argparse
+import collections
+import csv
+import json
+import pathlib
+import re
+import sys
+import unicodedata
+
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+from build_data import CSV_COLUMNS, ROOT, SONGS_CSV, latest_chart, load_chart, parse_note  # noqa: E402
+
+RAW = ROOT / "db" / "raw"
+ALL_CSV = ROOT / "db" / "namu_ranges.csv"
+GENDER_CSV = ROOT / "db" / "artist_gender.csv"
+NAMES = ["도", "도#", "레", "레#", "미", "파", "파#", "솔", "솔#", "라", "라#", "시"]
+VARIANT = re.compile(r"live|라이브|remix|리믹스|ver\b|ver\.|버전|acoustic|어쿠스틱|inst|cover|커버|콘서트|방송|무대", re.I)
+
+# 같은 가수의 다른 표기 → 대표 꼴 (모두 squash 로 정규화한 꼴)
+ALIASES = {
+    "엠씨더맥스": "mcthemax", "버즈": "buzz", "포맨": "4men", "케이윌": "kwill",
+    "플라이투더스카이": "flytothesky", "아이유": "iu", "더넛츠": "thenuts", "더원": "theone",
+    "테일러스위프트": "taylorswift", "넬": "nell", "데이식스": "day6", "빅뱅": "bigbang", "바이브": "vibe",
+    "윤도현밴드": "yb", "트와이스": "twice", "시아준수": "김준수", "xia": "김준수", "엑소": "exo",
+    "방탄소년단": "bts", "블랙핑크": "blackpink", "뉴진스": "newjeans", "아이브": "ive", "에스파": "aespa",
+    "르세라핌": "lesserafim", "세븐틴": "seventeen", "샤이니": "shinee", "레드벨벳": "redvelvet",
+    "마마무": "mamamoo", "악동뮤지션": "akmu", "악뮤": "akmu", "엔플라잉": "nflying", "씨엔블루": "cnblue",
+    "ft아일랜드": "ftisland", "멜로망스": "melomance", "비투비": "btob", "먼데이키즈": "mondaykiz",
+    "엠투엠": "mtom", "씨야": "seeya", "다비치": "davichi", "캔": "can", "더크로스": "thecross",
+    "플라워": "flower", "소녀시대": "girlsgeneration", "에일리": "ailee", "거미": "gummy",
+    "지드래곤": "gdragon", "동방신기": "tvxq", "에픽하이": "epikhigh", "여자아이들": "gidle", "아이들": "gidle",
+    "있지": "itzy", "스트레이키즈": "straykids", "하이라이트": "highlight", "비스트": "beast",
+    "브라운아이드소울": "browneyedsoul", "브라운아이즈": "browneyes", "볼빨간사춘기": "bol4",
+    "잔나비": "jannabi", "자우림": "jaurim",
+}
+
+# 그룹의 구성원 이름으로 적힌 줄을 그룹 곡과 맞추기 위한 표 (구성원 → 그룹). 제목까지 같아야 맞은 것으로 친다.
+MEMBER_OF = {
+    "권정열": ["10cm"], "신용재": ["4men"], "환희": ["flytothesky"], "브라이언": ["flytothesky"],
+    "김종완": ["nell"], "김재중": ["tvxq"], "김준수": ["tvxq"], "태양": ["bigbang"], "대성": ["bigbang"],
+    "gdragon": ["bigbang"], "나얼": ["browneyes", "browneyedsoul"], "윤민수": ["vibe"], "윤도현": ["yb"],
+    "이수": ["mcthemax"], "민경훈": ["buzz"], "김진호": ["sg워너비"], "이석훈": ["sg워너비"],
+    "김용준": ["sg워너비"], "안지영": ["bol4"], "하현우": ["국카스텐"], "이해리": ["davichi"],
+    "강민경": ["davichi"], "최정훈": ["jannabi"], "유회승": ["nflying"], "이홍기": ["ftisland"],
+    "김민석": ["melomance"], "김윤아": ["jaurim"], "조유진": ["체리필터"], "박완규": ["부활"],
+    "정동하": ["부활"], "배기성": ["can"], "이종원": ["can"], "전인혁": ["야다"], "김혁건": ["thecross"],
+    "고유진": ["flower"], "오진성": ["izi"], "임재욱": ["포지션"], "김성면": ["k2"], "이재훈": ["쿨"],
+    "김태우": ["god"], "정용화": ["cnblue"],
+}
+
+
+def ko(midi):
+    return "" if midi is None else f"{midi // 12 - 3}옥타브 {NAMES[midi % 12]}"
+
+
+def note_or_none(text):
+    try:
+        return parse_note(text)
+    except ValueError:
+        return None
+
+
+def squash(text):
+    text = unicodedata.normalize("NFKC", text or "").lower()
+    return re.sub(r"[^0-9a-z가-힣ぁ-んァ-ヶ一-龥]", "", text)
+
+
+def norm_title(text):
+    bare = re.sub(r"\([^)]*\)|\[[^\]]*\]", "", text or "")
+    return squash(bare) or squash(text)
+
+
+def artist_tokens(text):
+    text = unicodedata.normalize("NFKC", text or "").lower()
+    parts = re.split(r"[()\[\]·•・,&/+]|feat\.?|narr\.?|prod\.?|with\b", text)
+    tokens = {ALIASES.get(t, t) for t in ({squash(p) for p in parts} - {""})}
+    for t in list(tokens):
+        tokens.update(MEMBER_OF.get(t, []))
+    return tokens
+
+
+def read_doc(path):
+    doc = json.loads(path.read_text(encoding="utf-8"))
+    name = doc["title"].replace(" - 나무위키", "")
+    is_high_list = path.name.startswith("namu_high")
+    entries, skipped = [], 0
+    for table in doc["tables"]:
+        rows = table["rows"]
+        if not any("가수" in r for r in rows[:3]):
+            continue                                    # 광고 등 목록이 아닌 표
+        path_text = " > ".join(table["h"])
+        gender = "남" if "남성 가수" in path_text else "여" if "여성 가수" in path_text else ""
+        cur_high = note_or_none(table["h"][-1]) if is_high_list and table["h"] else None
+        cols = None
+        for row in rows:
+            if "가수" in row:
+                cols = row
+                continue
+            if len(set(row)) == 1:                      # 칸을 합친 소제목 줄
+                text, n = row[0], note_or_none(row[0])
+                if text.startswith("최고음"):
+                    cur_high = n if "이하" not in text else None
+                elif n is not None and is_high_list:
+                    cur_high = n
+                continue
+            if cols is None or len(row) != len(cols):
+                skipped += 1
+                continue
+            rec = dict(zip(cols, row))
+            artist = rec.get("가수", "")
+            title = rec.get("제목") or rec.get("노래 제목") or ""
+            low = high = None
+            voice_high = voice_low = ""
+            if "음역" in rec and "~" in rec["음역"]:
+                a, b = rec["음역"].split("~", 1)
+                low, high = note_or_none(a), note_or_none(b)
+                voices = [v.strip() for v in rec.get("진성/가성", "").split(",")]
+                voice_low, voice_high = (voices[0], voices[1]) if len(voices) > 1 else ("", voices[0])
+            if "최저음" in rec:
+                low = note_or_none(rec["최저음"])
+            if "최고음" in rec:
+                high = note_or_none(rec["최고음"])
+            if "음높이" in rec:                          # '최저음이 낮은 노래' 표
+                low = note_or_none(rec["음높이"])
+                voice_low = rec.get("발성", "")
+            elif "발성" in rec:
+                voice_high = rec["발성"]
+            if high is None and "음높이" not in rec and "음역" not in rec:
+                high = cur_high
+            if not artist or not title or (low is None and high is None) or \
+                    (low is not None and high is not None and low > high):
+                skipped += 1
+                continue
+            entries.append({
+                "artist": artist, "title": title, "low": low, "high": high,
+                "voice_high": voice_high, "voice_low": voice_low, "gender": gender, "doc": name,
+                "variant": bool(VARIANT.search(title)),
+            })
+    return entries, skipped
+
+
+FALSETTO = re.compile(r"가성|휘슬|팔세토")
+ODD_LOW = re.compile(r"프라이|서브|그로울|인헤일|스크리밍|변조")     # 노래 음역으로 치지 않는 저음 발성
+
+
+def combine(hits):
+    """같은 곡의 여러 줄 → (최저음, 최고음, 메모들).
+
+    최고음은 진성 값을 쓴다(가성이 더 높으면 메모에 적는다). 진성 값이 여럿이면
+      - 줄마다 가수 칸이 다르면(그룹의 구성원별 값) 가장 높은 값,
+      - 가수 칸이 같으면(판이 다른 것으로 보임) 높은 값을 쓰되, 5반음 넘게 벌어지면 낮은 값을 쓴다.
+    최저음이 여럿이면 덜 극단적인(높은) 값을 쓴다. 고른 까닭은 모두 메모에 남긴다.
+    """
+    chest, falsetto = {}, set()
+    for e in hits:
+        if e["high"] is None:
+            continue
+        v = e["voice_high"]
+        if FALSETTO.search(v) and "진성" not in v:
+            falsetto.add(e["high"])
+        else:
+            chest.setdefault(e["high"], set()).add(squash(e["artist"]))
+    lows = sorted({e["low"] for e in hits if e["low"] is not None and not ODD_LOW.search(e["voice_low"])})
+    memo, high, low = [], None, None
+    if chest:
+        values = sorted(chest)
+        high = values[-1]
+        if len(values) > 1:
+            same_singer = len(set().union(*chest.values())) == 1
+            if same_singer and values[-1] - values[0] > 5:
+                high = values[0]
+            memo.append("목록에 진성 최고음이 여러 값(" + ", ".join(ko(v) for v in values) + f") → {ko(high)} 사용")
+        if falsetto and max(falsetto) > high:
+            memo.append(f"가성으로는 {ko(max(falsetto))}까지 올라감")
+    elif falsetto:
+        high = max(falsetto)
+        memo.append("최고음은 가성")
+    if lows:
+        low = lows[-1]
+        if len(lows) > 1:
+            memo.append("목록에 최저음이 여러 값(" + ", ".join(ko(v) for v in lows) + f") → {ko(low)} 사용")
+    if low is not None and high is not None and low > high:
+        low = None
+    return low, high, memo
+
+
+def gender_key(name):
+    key = squash(name)
+    return ALIASES.get(key, key)
+
+
+def find_gender(genders, artist):
+    """가수 칸 전체가 표에 있으면 그것을, 없으면 맨 앞 가수(괄호 · 쉼표 앞)를 찾는다."""
+    primary = re.split(r"[(,]", unicodedata.normalize("NFKC", artist))[0]
+    return genders.get(gender_key(artist)) or genders.get(gender_key(primary)) or ""
+
+
+def load_gender():
+    if not GENDER_CSV.exists():
+        return {}
+    with GENDER_CSV.open(encoding="utf-8-sig", newline="") as f:
+        return {gender_key(r["가수"]): r["성별"].strip() for r in csv.DictReader(f) if r.get("성별", "").strip()}
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
+    ap.add_argument("--near", action="store_true")
+    ap.add_argument("--report", action="store_true", help="차트별 채움 비율 · 값이 여러 개인 곡 · 성별이 빈 가수")
+    args = ap.parse_args()
+
+    raw_files = sorted(RAW.glob("namu_*.json"))
+    if not raw_files:
+        sys.exit("db/raw 에 나무위키 원본(namu_*.json)이 없습니다. "
+                 "이대로 돌리면 songs.csv 의 나무위키 줄이 모두 지워지므로 멈춥니다.")
+    entries = []
+    for path in raw_files:
+        got, skipped = read_doc(path)
+        entries += got
+        print(f"{path.name}: {len(got)}줄 읽음, {skipped}줄 건너뜀", file=sys.stderr)
+
+    with ALL_CSV.open("w", encoding="utf-8-sig", newline="") as f:
+        w = csv.writer(f)
+        w.writerow(["가수", "제목", "최저음", "최고음", "최고음 발성", "최저음 발성", "성별", "문서"])
+        for e in entries:
+            w.writerow([e["artist"], e["title"], ko(e["low"]), ko(e["high"]),
+                        e["voice_high"], e["voice_low"], e["gender"], e["doc"]])
+
+    by_title = collections.defaultdict(list)
+    for e in entries:
+        by_title[norm_title(e["title"])].append(e)
+
+    chart = load_chart(latest_chart())
+    songs = {}
+    for rows in chart["charts"].values():
+        for r in rows:
+            songs.setdefault(r["tj"], r)
+
+    genders = load_gender()
+    kept = []                                           # 직접 넣은 줄
+    if SONGS_CSV.exists():
+        with SONGS_CSV.open(encoding="utf-8-sig", newline="") as f:
+            kept = [r for r in csv.DictReader(f) if not (r.get("출처") or "").startswith("나무위키")]
+    manual = {int(r["tj"]) for r in kept if (r.get("tj") or "").strip()}
+
+    out, near, conflicts = [], [], 0
+    for tj, song in songs.items():
+        cands = by_title.get(norm_title(song["title"]), [])
+        tokens = artist_tokens(song["artist"])
+        hits = [e for e in cands if artist_tokens(e["artist"]) & tokens]
+        if not hits:
+            near += sorted({(song["artist"], e["artist"], song["title"]) for e in cands})
+            continue
+        if tj in manual:
+            continue
+        main_hits = [e for e in hits if not e["variant"]] or hits
+        low, high, memo = combine(main_hits)
+        if low is None and high is None:
+            continue
+        conflicts += any("여러 값" in m for m in memo)
+        gender = next((e["gender"] for e in main_hits if e["gender"]), "") or find_gender(genders, song["artist"])
+        docs = sorted({e["doc"] for e in main_hits})
+        out.append({
+            "tj": tj, "제목": song["title"], "가수": song["artist"], "성별": gender,
+            "최저음": ko(low), "최고음": ko(high), "평균음": "", "검증": "",
+            "출처": "나무위키 「" + "」「".join(docs) + "」", "메모": " / ".join(memo),
+        })
+
+    with SONGS_CSV.open("w", encoding="utf-8-sig", newline="") as f:
+        w = csv.DictWriter(f, fieldnames=CSV_COLUMNS, extrasaction="ignore")
+        w.writeheader()
+        w.writerows(kept)
+        w.writerows(sorted(out, key=lambda r: r["tj"]))
+
+    n_low = sum(1 for r in out if r["최저음"])
+    n_gender = sum(1 for r in out if r["성별"])
+    print(f"목록 {len(entries)}줄 → 차트 {len(songs)}곡 중 {len(out)}곡 맞음 "
+          f"(최저음도 있음 {n_low}, 성별 있음 {n_gender}, 값 여러 개 {conflicts}) · 직접 넣은 줄 {len(kept)}"
+          f" · 제목만 같고 가수가 다른 것 {len(near)}")
+    if args.report:
+        have = {r["tj"] for r in out} | manual
+        for g in chart["genres"]:
+            rows = chart["charts"].get(g["key"], [])
+            print(f"  {g['label']}: {sum(1 for r in rows if r['tj'] in have)}/{len(rows)}")
+        print("값이 여러 개:", " | ".join(f"{r['제목']}({r['메모']})" for r in out if "여러 값" in r["메모"]))
+        print("성별 빈 가수:", ", ".join(sorted({r["가수"] for r in out if not r["성별"]})))
+    if args.near:
+        for a, b, t in sorted(near):
+            print(f"  {t} | TJ: {a} | 위키: {b}")
+
+
+if __name__ == "__main__":
+    main()
