@@ -25,7 +25,7 @@ echo "빌드: ${status:-알 수 없음}"
 [ "$status" = "built $HEAD_SHA" ] || { echo "빌드가 끝나지 않았습니다."; exit 1; }
 
 fail=0
-for ref in "" $(grep -oE '(src|href)="(css|js|data)/[^"]+"' site/index.html | sed -E 's/^[a-z]+="//; s/"$//'); do
+for ref in "" sw.js manifest.webmanifest icons/icon-192.png icons/icon-512.png icons/icon-maskable-512.png icons/apple-touch-icon.png $(grep -oE '(src|href)="(css|js|data)/[^"]+"' site/index.html | sed -E 's/^[a-z]+="//; s/"$//'); do
   code=$(curl -s -o /dev/null -w '%{http_code}' -m 20 "$BASE/$ref")
   [ "$code" = "200" ] || { echo "$code /$ref"; fail=1; }
 done

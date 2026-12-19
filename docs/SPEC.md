@@ -226,3 +226,16 @@ Fit.judge(song, user) → { status, key, octave, over, under, headroom, highOnly
   내 음역 띠 `#7c8cff`, 원키 `#3ddc97`, 키 조절 `#ffc857`, 도전 `#ff8c42`, 어려움 `#8a8d9b`.
 - 글꼴: 시스템 글꼴(`-apple-system, "Apple SD Gothic Neo", "Noto Sans KR", "Malgun Gothic", sans-serif`).
 - 누르는 것은 높이 44px 이상. 목록은 처음 50곡만 그리고 `더 보기` 로 이어 그린다(곡이 약 900곡).
+
+## 11. 부를 곡 목록 · 번호 크게 보기 (`site/js/remote.js`, 전역 `Remote`)
+
+- 저장: `localStorage` `karaoke.queue.v1` = `[{tj, done}]`(순서가 곧 부를 순서). 찜(`karaoke.favs.v1`)과 별개.
+- 넷째 탭은 "내 곡"(`app.js` 가 글자를 바꾼다. 안 부른 곡 수가 붙는다). 안에 `[부를 곡 N] [찜 N]` 묶음 고르기 — 부를 곡이 있으면 그쪽이 먼저.
+- 곡 카드의 `＋`(담기) / `✓`(담김, 다시 누르면 뺌), 곡 상세의 `부를 곡에 담기` · `번호 크게 보기`(그 곡 하나).
+- 부를 곡 화면: `번호 크게 보기`, 곡마다 `▲ ▼ 불렀어요 ✕`, 맨 아래 `부른 곡 지우기` · `모두 지우기`(한 번 더 눌러야 지움).
+- 목록 다루기는 DOM 없는 순수 함수 `Remote._queue`: `add remove move setDone clearDone nextIndex normalize`(모두 새 목록을 돌려줌).
+- `Remote.open({items:[{tj,title,artist,keyText,color,done}], index, onDone(tj,done), onClose})` / `close()` / `isOpen()`.
+  전체 화면 층(z 50): 순번 · ✕, 폭을 꽉 채우는 LED 번호(`_fitSize(digits, boxW, maxH)`), 큰 키 문구, 제목 · 가수, `◀ 이전` · `불렀어요 · 다음 ▶`(좌우 쓸기도).
+  마지막 곡을 부르면 "다 불렀어요". 열려 있는 동안 `navigator.wakeLock`(없으면 건너뜀). ✕ · Esc 로 닫고 리스너를 모두 정리.
+- 내 음역 편집 창 맨 아래: `window.PWA` 가 있고 앱으로 열린 게 아니면 `홈 화면에 앱으로 추가`(설치 가능할 때) 또는 아이폰 안내 한 줄.
+- 시험: `tests/remote_tests.js`(`_queue` · `_fitSize`).

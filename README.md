@@ -54,6 +54,15 @@ bash tools/deploy.sh
 도장(`?v=`)은 배포 직후 브라우저에 남은 옛 파일과 새 파일이 섞이지 않게 하려는 것이다. 손으로 올리려면
 `git subtree push --prefix site origin gh-pages`.
 
+## 홈 화면에 추가 · 오프라인
+
+- 안드로이드 크롬은 내 음역 창의 `홈 화면에 앱으로 추가` 단추로, 아이폰은 사파리 공유 단추의 '홈 화면에 추가'로 앱처럼 쓴다.
+- `site/sw.js`(서비스 워커)가 한 번 열어 본 화면과 자산을 캐시에 두어, 오프라인에서도 열린다(https · localhost 에서만 동작).
+- 페이지 이동은 네트워크 먼저라서 새 판을 배포하면 다음 새로 고침 한 번에 바뀐다. `?v=` 도장이 붙은 파일은 캐시에서 바로 나간다.
+- 새 판의 자산을 모두 받은 뒤에야 옛 파일을 지우므로, 받다가 끊겨도 열리는 한 벌이 남는다.
+- 지우려면 브라우저 설정의 사이트 데이터 삭제, 또는 개발자 도구 Application 에서 Unregister 와 Clear storage.
+- 아이콘은 `python -X utf8 tools/make_icons.py` 로 다시 만든다.
+
 ## 음역을 직접 넣기
 
 `db/songs.csv` 에 줄을 더하고 `python tools/build_data.py` 를 돌린다.

@@ -8,10 +8,16 @@ var Fit = require('../site/js/fit.js');
 var Pitch = require('../site/js/pitch.js');
 var FX = require('../site/js/fx.js');
 
-var pass = 0, fail = 0;
+var pass = 0, fail = 0, pending = [];
+// fn 이 Promise 를 돌려주면 끝날 때까지 기다린다(맨 아래에서 모아서 결과를 낸다).
 function test(name, fn) {
-  try { fn(); pass++; console.log('통과  ' + name); }
-  catch (e) { fail++; console.log('실패  ' + name + '\n      ' + e.message); }
+  function ok() { pass++; console.log('통과  ' + name); }
+  function bad(e) { fail++; console.log('실패  ' + name + '\n      ' + (e && e.message)); }
+  try {
+    var r = fn();
+    if (r && typeof r.then === 'function') pending.push(r.then(ok, bad));
+    else ok();
+  } catch (e) { bad(e); }
 }
 
 // ---- Notes ----
@@ -255,5 +261,13 @@ test('자료: data.js', function () {
 // ---- Stage: 측정 무대의 순수 함수 (tests/stage_tests.js) ----
 require('./stage_tests.js')(test, assert);
 
-console.log('\n통과 ' + pass + ' / 실패 ' + fail);
-process.exit(fail ? 1 : 0);
+// ---- Remote: 부를 곡 목록 · 번호 크게 보기 (tests/remote_tests.js) ----
+require('./remote_tests.js')(test, assert);
+
+// ---- PWA: 서비스 워커 · manifest (tests/pwa_tests.js) ----
+require('./pwa_tests.js')(test, assert);
+
+Promise.all(pending).then(function () {
+  console.log('\n통과 ' + pass + ' / 실패 ' + fail);
+  process.exit(fail ? 1 : 0);
+});
