@@ -7,6 +7,9 @@
   // 얼마나 부르기 좋은가: 0 = 음역 안, 1 = 도전(위로 2 · 아래로 3반음까지), 2 = 그 밖.
   // 조합을 고를 때 이 등급을 가장 먼저 본다 — 넘침을 0 으로 만들려고 모자람을 크게 키우는 조합을 고르지 않기 위해서다.
   function rankOf(over, under) { return (over === 0 && under === 0) ? 0 : (over <= 2 && under <= 3) ? 1 : 2; }
+  // 같은 등급 안에서는 벗어난 양을 함께 본다(넘침은 두 배로 친다 — 높은 음이 더 힘들다).
+  // 넘침만 먼저 줄이면 '넘침 3 · 모자람 2' 대신 한 옥타브 내린 '넘침 0 · 모자람 14' 를 고르게 된다.
+  function costOf(over, under) { return 2 * over + under; }
 
   function judge(song, user) {
     var res = { status: 'unknown', key: 0, octave: 0, over: 0, under: 0, headroom: 0, highOnly: false, avgPos: null };
@@ -20,7 +23,7 @@
         for (var kk = -6; kk <= 6; kk++) {
           var hi = song.high + oo + kk, lo = song.low + oo + kk;
           var ov = Math.max(0, hi - user.high), un = Math.max(0, user.low - lo);
-          var t = [rankOf(ov, un), ov, un, Math.abs(kk), oo === 0 ? 0 : 1, kk];
+          var t = [rankOf(ov, un), costOf(ov, un), ov, Math.abs(kk), oo === 0 ? 0 : 1, kk];
           if (!best || less(t, best.t)) best = { t: t, o: oo, k: kk, over: ov, under: un };
         }
       });
@@ -73,7 +76,7 @@
       var best = null;
       [0, -12, 12].forEach(function (oo) {
         var ov = Math.max(0, song.high + oo + key - user.high), un = Math.max(0, user.low - (song.low + oo + key));
-        var t = [rankOf(ov, un), ov, un, oo === 0 ? 0 : 1];
+        var t = [rankOf(ov, un), costOf(ov, un), ov, oo === 0 ? 0 : 1];
         if (!best || less(t, best.t)) best = { t: t, o: oo, over: ov, under: un };
       });
       o = best.o; over = best.over; under = best.under;
@@ -105,7 +108,7 @@
     var ms = users.map(function (u) { return judgeAtKey(song, u, k); });
     var mo = 0, mu = 0, shifted = 0;
     ms.forEach(function (m) { mo = Math.max(mo, m.over); mu = Math.max(mu, m.under); if (m.octave !== 0) shifted++; });
-    return { k: k, ms: ms, over: mo, under: mu, t: [rankOf(mo, mu), mo, mu, Math.abs(k), shifted, k] };
+    return { k: k, ms: ms, over: mo, under: mu, t: [rankOf(mo, mu), costOf(mo, mu), mo, Math.abs(k), shifted, k] };
   }
   function fillGroup(res, g) {
     var ms = g.ms, o0 = ms[0].octave, mixed = ms.some(function (m) { return m.octave !== o0; });
