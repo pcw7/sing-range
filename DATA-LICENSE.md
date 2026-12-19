@@ -18,6 +18,7 @@
 - `db/namu_ranges.csv` — 위 표를 한 표로 편 것
 - `db/songs.csv` 에서 출처가 `나무위키`로 시작하는 줄 — 차트 곡, 그리고 번호표(`db/tj_lookup.csv`)로 찾은 차트 밖 곡과 맞춰 고른 값
 - `db/tj_lookup.csv` 의 위키제목 · 위키가수 · 최고음 칸
+- `db/songs.csv` 에서 출처가 `https://namu.wiki/` 로 시작하는 줄과 `db/inbox/namu_song_docs.csv` — 그 주소의 곡 문서에 적힌 값
 - `site/data/data.js` 의 `high` · `low` · `memo` 값
 
 나무위키의 글은 [CC BY-NC-SA 2.0 KR](https://creativecommons.org/licenses/by-nc-sa/2.0/kr/) 로 배포된다. 따라서 위 파일도
