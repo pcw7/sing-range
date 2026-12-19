@@ -157,11 +157,19 @@ def one_note(text):
     return found[0][0]
 
 
+def doc_url(name):
+    """문서 주소 — 한글은 그대로 두고 주소에서 뜻이 있는 글자만 바꾼다(표에서 읽기 쉽게)."""
+    return "https://namu.wiki/w/" + "".join(urllib.parse.quote(ch) if ch in " ?#%&+" else ch for ch in name)
+
+
 def read_drafts(args):
     """초안을 받은 글귀와 대조한다 → (통과한 줄, 문제 목록)."""
     cap = {str(s["tj"]): s for s in json.loads(
         (pathlib.Path(args.out) / f"{args.name}.json").read_text(encoding="utf-8"))["songs"]}
     todo = {r["tj"]: r for r in csv.DictReader(open(args.todo, encoding="utf-8-sig"))}
+    sys.path.insert(0, str(ROOT / "tools"))
+    import import_namu                                   # 성별표(db/artist_gender.csv)를 같은 규칙으로 읽는다
+    genders = import_namu.load_gender()
     good, problems, seen = [], [], set()
     for f in sorted(pathlib.Path(args.out).glob("draft_*.csv")):
         for r in csv.DictReader(open(f, encoding="utf-8-sig")):
@@ -202,9 +210,10 @@ def read_drafts(args):
             t = tidy(x["t"])
             good.append({
                 "tj": tj, "제목": base["제목"], "가수": base["가수"],
-                "성별": (r.get("성별") or "").strip() or base.get("성별", ""),
+                "성별": ((r.get("성별") or "").strip() or base.get("성별", "")
+                       or import_namu.find_gender(genders, base["가수"])),
                 "최저음": ko(low), "최고음": ko(high),
-                "출처": "https://namu.wiki/w/" + urllib.parse.quote(name, safe="()"),
+                "출처": doc_url(name),
                 "근거": (r.get("근거") or "").strip(), "비고": (r.get("비고") or "").strip(),
                 "종류": (r.get("종류") or "").strip(), "확신": (r.get("확신") or "").strip(),
                 "_clip": f"[{tidy(x['h'])}] …{t[max(0, a - 70):b + 50]}…",
