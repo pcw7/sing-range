@@ -6,6 +6,7 @@ var vm = require('vm');
 var Notes = require('../site/js/notes.js');
 var Fit = require('../site/js/fit.js');
 var Pitch = require('../site/js/pitch.js');
+var FX = require('../site/js/fx.js');
 
 var pass = 0, fail = 0;
 function test(name, fn) {
@@ -84,6 +85,24 @@ test('Pitch.detect: 사인파', function () {
   var quiet = new Float32Array(4096);
   for (var j = 0; j < quiet.length; j++) quiet[j] = 0.005 * Math.sin(2 * Math.PI * 220 * j / 48000);
   assert.strictEqual(Pitch.detect(quiet, 48000), null);
+});
+
+// ---- FX (순수 함수) ----
+test('FX: pitchColor 양끝 · 범위 밖 · 보간', function () {
+  assert.strictEqual(FX.pitchColor(36), 'rgb(61, 90, 254)');
+  assert.strictEqual(FX.pitchColor(84), 'rgb(255, 159, 67)');
+  assert.strictEqual(FX.pitchColor(0), 'rgb(61, 90, 254)');
+  assert.strictEqual(FX.pitchColor(200), 'rgb(255, 159, 67)');
+  assert.strictEqual(FX.pitchColor(36 + 0.35 * 48), 'rgb(139, 92, 246)');
+  assert.strictEqual(FX.pitchColor(60), 'rgb(188, 82, 200)');
+});
+test('FX: pitchTint 는 흰색 35% 섞기', function () {
+  assert.strictEqual(FX.pitchTint(36), 'rgb(129, 148, 254)');
+});
+test('FX: LED 세그먼트 표 0~9', function () {
+  var want = { 0: 'abcdef', 1: 'bc', 2: 'abdeg', 3: 'abcdg', 4: 'bcfg', 5: 'acdfg', 6: 'acdefg', 7: 'abc', 8: 'abcdefg', 9: 'abcdfg' };
+  for (var d = 0; d <= 9; d++) assert.strictEqual(FX.SEG[d], want[d]);
+  assert.strictEqual(FX.enabled(), false);   // Node 에는 화면이 없다
 });
 
 // ---- 자료 ----
