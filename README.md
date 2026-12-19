@@ -38,9 +38,10 @@
 | `site/` | 사이트 본체. `site/data/data.js` 는 생성물이라 직접 고치지 않는다 |
 | `db/songs.csv` | 곡별 음역표 — **자료의 원본**. 엑셀로 열어 고칠 수 있다 |
 | `db/todo_missing.csv` | 차트에 있는데 음역이 비어 있는 곡 (인기순) |
+| `db/tj_lookup.csv` | 위키 목록의 차트 밖 곡에 TJ 곡 검색으로 붙인 노래방 번호 (`tools/lookup_tj.py` 가 만든다) |
 | `db/chart/` | TJ미디어 인기차트 원본 |
 | `db/raw/`, `db/namu_ranges.csv` | 나무위키 음역 목록 원본과 그것을 한 표로 편 것 |
-| `db/artist_gender.csv` | 가수 성별 표 |
+| `db/artist_gender.csv` | 가수 성별 표 — Claude 가 아는 대로 적은 값. 모르는 가수는 `db/todo_gender.csv` 에 남는다 |
 | `tools/` | 자료를 받고 합치는 스크립트 |
 | `tests/` | `node tests/run.js` |
 | `docs/SPEC.md` | 설계서 (판정 규칙 포함) |
@@ -49,9 +50,11 @@
 
 ```
 python tools/fetch_tj_chart.py     # 지난달 TJ 인기차트 (장르 12개 × 100곡)
-python tools/import_namu.py        # 위키 목록 → db/songs.csv 의 '나무위키' 줄을 다시 만든다
+python tools/lookup_tj.py          # (가끔) 위키 목록의 차트 밖 곡에 TJ 번호 붙이기 → db/tj_lookup.csv. 오래 걸린다
+python tools/import_namu.py        # 위키 목록 → db/songs.csv 의 '나무위키' 줄을 다시 만든다 (차트 곡 + 번호표의 차트 밖 곡)
 python tools/build_data.py         # db/ → site/data/data.js
 node tests/run.js
+bash tools/smoke.sh                 # 창 없는 크롬 · 엣지로 앱을 한 바퀴 돌려 본다 (있을 때만)
 ```
 
 ## 배포 (GitHub Pages)
@@ -89,7 +92,7 @@ bash tools/deploy.sh
 
 코드는 MIT(`LICENSE`), 자료는 따로다 — 자세한 것은 `DATA-LICENSE.md`.
 
-- 인기 순위: TJ미디어 인기차트 (tjmedia.com).
+- 인기 순위 · 곡 번호: TJ미디어 인기차트와 곡 검색 (tjmedia.com).
 - 음역: 나무위키 「고음/노래 목록/한국」, 「고음/노래 목록/한국/3옥타브」, 「고음/노래 목록/한국/4옥타브 이상」,
   「저음/노래 목록」, 「음역이 넓은 노래」. 나무위키 글은 **CC BY-NC-SA 2.0 KR** 이다 — 출처를 밝히고, 비영리로만 쓰고,
   고쳐 만든 자료도 같은 조건으로 내야 한다. 사이트에 광고를 붙이거나 유료로 만들 계획이면 이 자료는 쓸 수 없다.
