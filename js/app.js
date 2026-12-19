@@ -29,6 +29,10 @@
   })();
   var favs = (function () { var a = load(KEY_FAV); return Array.isArray(a) ? a : []; })();
 
+  var INTRO = 8;            // 목록을 새로 그릴 때 효과를 넣는 카드 수
+  var GROUP_ORDER = ['ok', 'shift', 'challenge'];
+  var introLeft = 0, introCards = [];
+  var shownCounts = {};     // 추천 단추에 마지막으로 보인 곡 수 (같은 값이면 다시 올라가지 않는다)
   var state = {
     tab: 'rec', group: 'ok', genre: 'all', sort: 'pop',
     chartGenre: 'all', chartOnlyFit: false, query: ''
@@ -60,11 +64,16 @@
   }
   function setRange(r) {
     range = r; judgeCache = {}; save(KEY_RANGE, r);
-    updateHeader(); render();
+    updateHeader(); render({ noIntro: true });
   }
 
   // ---------- 음역 막대 ----------
   // shift: 곡의 음을 반음 단위로 옮겨 그린다(권한 키로 불렀을 때)
+  // 곡 막대: 막대 전체 길이의 색 띠(--band)를 창으로 들여다본다 — 막대의 위치가 곧 색
+  function bandStyle(l, w) {
+    var bw = w >= 100 ? 100 : w;
+    return 'left:' + l + '%;width:' + bw + '%;background-size:' + (10000 / bw) + '% 100%;background-position:' + (bw >= 100 ? 0 : l / (100 - bw) * 100) + '% 0;';
+  }
   function rangeBar(song, shift, withLabels) {
     shift = shift || 0;
     var bar = h('div', { class: 'rbar' });
@@ -74,10 +83,12 @@
       var hi = song.high + shift;
       if (song.low != null) {
         var lo = song.low + shift;
-        bar.appendChild(h('div', { class: 'song', style: 'left:' + pct(lo) + '%;width:' + Math.max(0.8, pct(hi) - pct(lo)) + '%' }));
+        var sw = Math.max(0.8, pct(hi) - pct(lo)), sl = Math.min(pct(lo), 100 - sw);
+        bar.appendChild(h('div', { class: 'song', style: bandStyle(sl, sw) }));
       } else {
-        bar.appendChild(h('div', { class: 'tail', style: 'left:' + Math.max(0, pct(hi) - 22) + '%;width:' + Math.min(22, pct(hi)) + '%' }));
-        bar.appendChild(h('div', { class: 'mark', style: 'left:' + pct(hi) + '%' }));
+        var tl = Math.max(0, pct(hi) - 22), tw = Math.min(22, pct(hi));
+        if (tw > 0) bar.appendChild(h('div', { class: 'tail', style: bandStyle(tl, tw) }));
+        bar.appendChild(h('div', { class: 'mark', style: 'left:' + pct(hi) + '%;background:' + FX.pitchColor(hi) }));
       }
       if (song.avg != null) bar.appendChild(h('div', { class: 'avg', style: 'left:' + pct(song.avg + shift) + '%' }));
     }
@@ -106,8 +117,11 @@
     b.addEventListener('click', function (e) {
       e.stopPropagation();
       toggleFav(song.tj);
-      if (state.tab === 'fav') render();
-      else { var on = isFav(song.tj); b.className = 'fav' + (on ? ' on' : ''); b.textContent = on ? '♥' : '♡'; }
+      var on = isFav(song.tj);
+      if (on) { var r = b.getBoundingClientRect(); FX.burst(r.left + r.width / 2, r.top + r.height / 2, { color: '#ff5c8a', count: 22 }); FX.vibrate(10); }
+      // 찜 탭에서 끄면 그 카드가 사라져야 하므로 다시 그리되, 등장 효과는 다시 돌리지 않는다
+      if (state.tab === 'fav') render({ noIntro: true });
+      else { b.className = 'fav' + (on ? ' on' : ''); b.textContent = on ? '♥' : '♡'; }
     });
     return b;
   }
@@ -122,13 +136,13 @@
       h('div', { class: 'info' }, [
         h('div', { class: 'title', text: song.title }),
         h('div', { class: 'artist', text: song.artist }),
-        h('div', { class: 'tj', text: String(song.tj) })
+        h('div', { class: 'tj' }, [FX.led(String(song.tj), { size: 20, color: song.high != null ? FX.pitchTint(song.high) : '#c9cbd6' })])
       ]),
       h('div', { class: 'side' }, [badge(song), favButton(song)])
     ]);
     var c = h('div', { class: 'card', role: 'button', tabindex: '0' }, [head, rangeBar(song, 0, false), rangeCaption(song)]);
-    c.addEventListener('click', function () { openDetail(song); });
-    c.addEventListener('keydown', function (e) { if (e.key === 'Enter') openDetail(song); });
+    c.addEventListener('click', function () { openDetail(song, c.getBoundingClientRect()); });
+    c.addEventListener('keydown', function (e) { if (e.key === 'Enter') openDetail(song, c.getBoundingClientRect()); });
     return c;
   }
   // items: [{song, rank}] — 50곡씩 이어 그린다
@@ -137,15 +151,19 @@
     var shown = 0;
     var box = h('div');
     var more = h('button', { class: 'btn', type: 'button', style: 'width:100%;margin:6px 0' });
-    function draw() {
+    function draw(first) {
       var end = Math.min(items.length, shown + PAGE);
-      for (; shown < end; shown++) box.appendChild(card(items[shown].song, items[shown].rank));
+      for (; shown < end; shown++) {
+        var c = card(items[shown].song, items[shown].rank);
+        if (first === true && introLeft > 0) { introLeft--; introCards.push(c); }   // 처음 몇 장만 등장 효과
+        box.appendChild(c);
+      }
       if (shown >= items.length) more.style.display = 'none';
       else more.textContent = '더 보기 (' + (items.length - shown) + '곡 남음)';
     }
-    more.addEventListener('click', draw);
+    more.addEventListener('click', function () { draw(false); });
     parent.appendChild(box); parent.appendChild(more);
-    draw();
+    draw(true);
   }
   function chipRow(list, current, onPick) {
     var row = h('div', { class: 'chips' });
@@ -173,9 +191,12 @@
     inGenre.forEach(function (s) { var r = judgeOf(s); if (groups[r.status]) groups[r.status].push(s); });
 
     var pick = h('div', { class: 'group-pick' });
-    ['ok', 'shift', 'challenge'].forEach(function (k) {
-      var b = h('button', { class: 'chip' + (state.group === k ? ' on' : ''), type: 'button' }, [STATUS_NAME[k], h('small', { text: groups[k].length + '곡' })]);
-      b.addEventListener('click', function () { state.group = k; render(); });
+    GROUP_ORDER.forEach(function (k) {
+      var n = groups[k].length, small = h('small', { text: n + '곡' });
+      var prev = shownCounts[k];
+      if (prev !== n) { shownCounts[k] = n; FX.countUp(small, prev == null ? 0 : prev, n, { suffix: '곡', ms: 400 }); }
+      var b = h('button', { class: 'chip' + (state.group === k ? ' on' : ''), type: 'button' }, [STATUS_NAME[k], small]);
+      b.addEventListener('click', function () { setGroup(k); });
       pick.appendChild(b);
     });
     v.appendChild(pick);
@@ -188,13 +209,25 @@
     // 원곡 높이 그대로 부르는 곡을 먼저, 한 옥타브 바꿔 부르는 곡(주로 다른 성별의 곡)은 그 아래에 따로 둔다
     var same = list.filter(function (s) { return judgeOf(s).octave === 0; });
     var moved = list.filter(function (s) { return judgeOf(s).octave !== 0; });
-    appendList(v, same.map(function (s) { return { song: s }; }),
+    var area = h('div', { class: 'list-area' });
+    appendList(area, same.map(function (s) { return { song: s }; }),
       moved.length ? '원곡 높이 그대로 맞는 곡은 아직 없어요.' : '이 묶음에 맞는 곡이 아직 없어요.');
     if (moved.length) {
-      v.appendChild(h('div', { class: 'subhead', text: '한 옥타브 바꿔 부르면 되는 곡 · ' + moved.length + '곡' }));
-      appendList(v, moved.map(function (s) { return { song: s }; }));
+      area.appendChild(h('div', { class: 'subhead', text: '한 옥타브 바꿔 부르면 되는 곡 · ' + moved.length + '곡' }));
+      appendList(area, moved.map(function (s) { return { song: s }; }));
     }
+    v.appendChild(area);
     v.appendChild(h('div', { class: 'note', text: '음역 자료가 있는 곡 ' + withHigh.length + '곡 / 전체 ' + SONGS.length + '곡' }));
+  }
+  // 묶음 바꾸기: dir 은 넘긴 방향(+1 이면 다음 묶음이 오른쪽에서 들어온다)
+  function setGroup(k) {
+    var dir = GROUP_ORDER.indexOf(k) - GROUP_ORDER.indexOf(state.group);
+    state.group = k;
+    render({ slide: dir > 0 ? 1 : dir < 0 ? -1 : 0 });
+  }
+  function swipeGroup(dir) {
+    var i = GROUP_ORDER.indexOf(state.group) + dir;
+    if (i >= 0 && i < GROUP_ORDER.length) setGroup(GROUP_ORDER[i]);
   }
   function popCmp(a, b) {
     var pa = a.pop == null ? 1e9 : a.pop, pb = b.pop == null ? 1e9 : b.pop;
@@ -231,7 +264,7 @@
       hit.sort(popCmp);
       appendList(out, hit.slice(0, 100).map(function (s) { return { song: s }; }), '찾는 곡이 없어요.');
     }
-    inp.addEventListener('input', function () { state.query = inp.value; run(); });
+    inp.addEventListener('input', function () { state.query = inp.value; introLeft = 0; run(); });
     v.appendChild(inp); v.appendChild(out);
     run();
   }
@@ -249,13 +282,33 @@
     if (fromWiki) t += ' · 음역: 나무위키 음역 목록 (CC BY-NC-SA 2.0 KR) — 아직 확인하지 않은 값이에요';
     return t;
   }
-  function render() {
+  function render(opts) {
+    opts = opts || {};
     var v = document.getElementById('view');
     v.textContent = '';
+    introCards = [];
+    introLeft = (opts.noIntro || opts.slide) ? 0 : INTRO;
     ({ rec: viewRec, chart: viewChart, search: viewSearch, fav: viewFav })[state.tab](v);
     v.appendChild(h('div', { class: 'credit', text: creditLine() }));
     Array.prototype.forEach.call(document.querySelectorAll('#tabs button'), function (b) {
       b.className = b.getAttribute('data-tab') === state.tab ? 'on' : '';
+    });
+    playIntro();
+    if (opts.slide && FX.enabled()) {
+      var la = v.querySelector('.list-area');
+      if (la && la.animate) la.animate([{ transform: 'translateX(' + (opts.slide * 48) + 'px)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 220, easing: 'cubic-bezier(.2,.7,.2,1)' });
+    }
+  }
+  // 새로 그린 목록의 처음 몇 장: 20ms 간격으로 떠오르고, 곡 막대는 왼쪽에서 자란다
+  function playIntro() {
+    var cards = introCards; introCards = [];
+    if (!cards.length || !FX.enabled() || !cards[0].animate) return;
+    cards.forEach(function (c, i) {
+      var ease = 'cubic-bezier(.2,.7,.2,1)';
+      c.animate([{ opacity: 0, transform: 'translateY(14px)' }, { opacity: 1, transform: 'none' }], { duration: 250, delay: i * 20, easing: ease, fill: 'backwards' });
+      Array.prototype.forEach.call(c.querySelectorAll('.rbar .song, .rbar .tail, .rbar .mark'), function (el) {
+        el.animate([{ clipPath: 'inset(0 100% 0 0)' }, { clipPath: 'inset(0 0 0 0)' }], { duration: 350, delay: i * 20, easing: ease, fill: 'backwards' });
+      });
     });
   }
   function updateHeader() {
@@ -265,7 +318,7 @@
 
   // ---------- 아래에서 올라오는 창 ----------
   var closeHook = null;
-  function openSheet(content, onClose) {
+  function openSheet(content, onClose, from) {
     closeSheet();
     var back = h('div', { class: 'backdrop' });
     var sheet = h('div', { class: 'sheet', role: 'dialog', 'aria-modal': 'true' });
@@ -275,6 +328,16 @@
     back.addEventListener('click', function (e) { if (e.target === back) closeSheet(); });
     document.getElementById('sheetRoot').appendChild(back);
     closeHook = onClose || null;
+    // 카드 자리에서 창이 자라난다 (animate 가 없거나 효과가 꺼져 있으면 기존 방식 그대로)
+    if (from && FX.enabled() && sheet.animate) {
+      sheet.style.animation = 'none';
+      var to = sheet.getBoundingClientRect();
+      if (to.width > 0 && to.height > 0) {
+        var t0 = 'translate(' + (from.left - to.left) + 'px,' + (from.top - to.top) + 'px) scale(' + (from.width / to.width) + ',' + Math.max(0.05, from.height / to.height) + ')';
+        sheet.animate([{ transform: t0, opacity: 0.2 }, { transform: 'none', opacity: 1 }], { duration: 280, easing: 'cubic-bezier(.2,.7,.2,1)' });
+        back.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 280 });
+      }
+    }
   }
   function closeSheet() {
     var root = document.getElementById('sheetRoot');
@@ -284,12 +347,14 @@
 
   // ---------- 곡 상세 ----------
   function noteText(m) { return m == null ? '자료 없음' : Notes.ko(m) + ' (' + Notes.sci(m) + ')'; }
-  function openDetail(song) {
+  function openDetail(song, from) {
     var r = judgeOf(song);
+    var tjText = String(song.tj);
+    var led = FX.led(tjText, { size: 40, color: song.high != null ? FX.pitchTint(song.high) : '#c9cbd6' });
     var c = h('div', null, [
       h('h2', { text: song.title }),
       h('div', { class: 'artist', style: 'color:var(--dim)', text: song.artist }),
-      h('div', { class: 'bigtj', text: 'TJ ' + song.tj }),
+      h('div', { class: 'bigtj' }, [h('span', { class: 'tjlab', text: 'TJ' }), led]),
       h('dl', { class: 'kv' }, [
         h('dt', { text: '최고음' }), h('dd', { text: noteText(song.high) }),
         h('dt', { text: '최저음' }), h('dd', { text: noteText(song.low) }),
@@ -313,7 +378,8 @@
     c.appendChild(h('h3', { text: '자료 상태' }));
     c.appendChild(h('p', { text: (song.verified ? '검증됨' : '미검증') + (song.source ? ' · 출처: ' + song.source : '') + (song.memo ? ' · ' + song.memo : '') }));
     c.appendChild(h('a', { class: 'link', href: 'https://www.youtube.com/user/ziller/search?query=' + encodeURIComponent(String(song.tj)), target: '_blank', rel: 'noopener', text: 'TJ 노래방 영상 찾기' }));
-    openSheet(c);
+    openSheet(c, null, from);
+    FX.roll(led, tjText);
   }
 
   // ---------- 내 음역 편집 ----------
@@ -367,10 +433,24 @@
       h('p', { class: 'help', text: '최고음은 한 번 겨우 내는 음이 아니라, 노래하면서 편하게 낼 수 있는 가장 높은 음으로 넣어 주세요.' }),
       h('h3', { text: '마이크로 재기' }),
       mic.el,
-      h('button', { class: 'btn primary', type: 'button', style: 'width:100%;margin-top:16px', text: '완료', onclick: function () { if (!dirty) commit(); closeSheet(); } })
+      h('button', { class: 'btn primary', type: 'button', style: 'width:100%;margin-top:16px', text: '완료', onclick: function () { if (!dirty) commit(); closeSheet(); } }),
+      fxToggle()
     ]);
     openSheet(c, function () { mic.stop(); });
     sync();
+  }
+
+  // 화면 효과 켬/끔 (고른 적이 없으면 시스템의 '동작 줄이기' 를 따르고, 여기서 고르면 그 값이 우선한다)
+  function fxToggle() {
+    var b = h('button', { class: 'btn', type: 'button', style: 'width:100%;margin-top:10px' });
+    var note = h('p', { class: 'help' });
+    function sync() {
+      b.textContent = '화면 효과: ' + (FX.enabled() ? '켬' : '끔');
+      note.textContent = (!FX.enabled() && FX.reducedBySystem() && !FX.userOff()) ? '기기의 동작 줄이기 설정에 맞춰 꺼 두었어요. 누르면 이 앱에서만 켤 수 있어요.' : '숫자 굴리기 · 입자 · 목록 등장 같은 움직임을 켜고 꺼요.';
+    }
+    b.addEventListener('click', function () { FX.setEnabled(!FX.enabled()); sync(); });
+    sync();
+    return h('div', null, [b, note]);
   }
 
   // ---------- 마이크로 재기 ----------
@@ -389,7 +469,7 @@
         btns.appendChild(h('button', { class: 'btn primary', type: 'button', text: '마이크로 재기 시작', onclick: begin }));
       } else {
         btns.appendChild(h('button', { class: 'btn', type: 'button', text: '다시', onclick: function () { best = null; cand = null; big.textContent = ''; } }));
-        btns.appendChild(h('button', { class: 'btn primary', type: 'button', text: '이 음으로', onclick: accept }));
+        btns.appendChild(h('button', { class: 'btn primary', type: 'button', text: '이 음으로', onclick: function (e) { accept(e.currentTarget); } }));
       }
     }
     function say() {
@@ -414,8 +494,9 @@
         }
       });
     }
-    function accept() {
+    function accept(btn) {
       if (best == null) return;
+      if (btn && btn.getBoundingClientRect) { var r = btn.getBoundingClientRect(); FX.burst(r.left + r.width / 2, r.top + r.height / 2, { color: FX.pitchColor(best), count: 26 }); FX.vibrate(10); }
       if (step === 1) {
         d.low = best; if (d.high < d.low) d.high = d.low;
         onApply(); step = 2; best = null; cand = null; big.textContent = ''; say(); drawBtns();
@@ -435,6 +516,21 @@
     Array.prototype.forEach.call(document.querySelectorAll('#tabs button'), function (b) {
       b.addEventListener('click', function () { state.tab = b.getAttribute('data-tab'); render(); window.scrollTo(0, 0); });
     });
+    // 추천 목록 좌우로 쓸어 묶음 넘기기 (touchend 에서 판단, 칩 줄 위에서 시작한 것은 무시)
+    var vw = document.getElementById('view'), sw = null;
+    vw.addEventListener('touchstart', function (e) {
+      sw = null;
+      if (state.tab !== 'rec' || !range || e.touches.length !== 1 || !e.target.closest) return;
+      if (!e.target.closest('.list-area') || e.target.closest('.chips')) return;
+      sw = { x: e.touches[0].clientX, y: e.touches[0].clientY };
+    }, { passive: true });
+    vw.addEventListener('touchend', function (e) {
+      if (!sw || !e.changedTouches.length) return;
+      var dx = e.changedTouches[0].clientX - sw.x, dy = e.changedTouches[0].clientY - sw.y;
+      sw = null;
+      if (Math.abs(dx) >= 60 && Math.abs(dy) <= Math.abs(dx) / 2) swipeGroup(dx < 0 ? 1 : -1);
+    }, { passive: true });
+    vw.addEventListener('touchcancel', function () { sw = null; }, { passive: true });
     updateHeader();
     render();
   }
