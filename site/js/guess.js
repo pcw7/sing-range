@@ -26,6 +26,12 @@
       pool.push({ s: s, d: d });
       if (d < bd) bd = d;
     });
+    // 인기차트에 있는 곡이 구간 안에 남아 있으면 그 곡들만 본다 — 차트에 없는 곡은 모르는 노래이기 쉽다
+    var charted = pool.filter(function (c) { return c.s.pop != null; });
+    if (charted.length) {
+      pool = charted; bd = Infinity;
+      pool.forEach(function (c) { if (c.d < bd) bd = c.d; });
+    }
     // 구간 가운데에 가장 가까운 곡들(반음 하나 차이까지) 중에서 가장 인기 있는 곡 — 아는 노래일 가능성이 높다
     var best = null;
     pool.forEach(function (c) {

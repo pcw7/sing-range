@@ -252,6 +252,34 @@ module.exports = function (test, assert) {
     assert.deepStrictEqual(Guess.progress(st), { answered: 0, max: 6 });
   });
 
+  test('Guess: 인기차트에 있는 곡을 먼저 묻고, 남지 않았을 때만 차트 밖 곡을 묻는다', function () {
+    // 구간 가운데(66)에 딱 맞는 차트 밖 곡이 있어도, 조금 떨어진 차트 곡(63)을 먼저 묻는다
+    var songs = [
+      { tj: 1, gender: 'm', high: 66, pop: null }, { tj: 2, gender: 'm', high: 63, pop: 40 },
+      { tj: 3, gender: 'm', high: 70, pop: null }, { tj: 4, gender: 'm', high: 60, pop: null }
+    ];
+    var st = Guess.create(songs, 'm');
+    assert.strictEqual(Guess.next(st).tj, 2);
+    Guess.answer(st, 2, 'ok');                       // 63 은 편하다 → 구간 (63, 77]
+    var n = Guess.next(st);
+    assert.strictEqual(n.tj, 3);                     // 차트 곡이 남지 않았으니 차트 밖 곡 중 가운데(70)에 가까운 곡
+    Guess.answer(st, 3, 'high');                     // 70 은 높다 → 구간 (63, 69]
+    assert.strictEqual(Guess.next(st).tj, 1);
+    Guess.answer(st, 1, 'ok');
+    assert.strictEqual(Guess.result(st).high, 66);
+  });
+
+  test('Guess: 실제 자료에서 모르는 노래만 답해도 14곡 모두 차트 곡을 묻는다', function () {
+    global.window = global.window || {};
+    require('../site/data/data.js');
+    var all = global.window.KARAOKE_DATA.songs;
+    ['m', 'f'].forEach(function (v) {
+      var st = Guess.create(all, v), s, n = 0;
+      while ((s = Guess.next(st))) { assert.ok(s.pop != null, v + ' 차트 밖 곡을 물음: ' + s.title); Guess.answer(st, s.tj, 'unknown'); n++; }
+      assert.strictEqual(n, 14);
+    });
+  });
+
   test('Guess: 첫 질문은 구간 가운데, 인기 곡 우선, 다른 성별 · 최고음 없는 곡은 제외', function () {
     var songs = [
       { tj: 1, gender: 'm', high: 66, pop: 5 }, { tj: 2, gender: 'm', high: 66, pop: 2 },

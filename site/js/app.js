@@ -214,7 +214,7 @@
     c.addEventListener('keydown', function (e) { if (e.key === 'Enter') openDetail(song, c.getBoundingClientRect()); });
     return c;
   }
-  // items: [{song, rank}] — 50곡씩 이어 그린다
+  // items: [{song, rank} 또는 {divider: 글}] — 50줄씩 이어 그린다
   function appendList(parent, items, emptyText) {
     if (!items.length) { parent.appendChild(h('div', { class: 'empty', text: emptyText || '곡이 없어요.' })); return; }
     var shown = 0;
@@ -223,12 +223,15 @@
     function draw(first) {
       var end = Math.min(items.length, shown + PAGE);
       for (; shown < end; shown++) {
+        if (items[shown].divider) { box.appendChild(h('div', { class: 'subhead sub', text: items[shown].divider })); continue; }
         var c = card(items[shown].song, items[shown].rank);
         if (first === true && introLeft > 0) { introLeft--; introCards.push(c); }   // 처음 몇 장만 등장 효과
         box.appendChild(c);
       }
-      if (shown >= items.length) more.style.display = 'none';
-      else more.textContent = '더 보기 (' + (items.length - shown) + '곡 남음)';
+      var left = 0;
+      for (var i = shown; i < items.length; i++) if (!items[i].divider) left++;
+      if (!left) more.style.display = 'none';
+      else more.textContent = '더 보기 (' + left + '곡 남음)';
     }
     more.addEventListener('click', function () { draw(false); });
     parent.appendChild(box); parent.appendChild(more);
@@ -273,11 +276,12 @@
     var same = list.filter(function (s) { return judgeOf(s).octave === 0; });
     var moved = list.filter(function (s) { return judgeOf(s).octave !== 0; });
     var area = h('div', { class: 'list-area' });
-    appendList(area, same.map(function (s) { return { song: s }; }),
+    var toItems = state.sort === 'pop' ? chartItems : plainItems;
+    appendList(area, toItems(same),
       moved.length ? '원곡 높이 그대로 맞는 곡은 아직 없어요.' : '이 묶음에 맞는 곡이 아직 없어요.');
     if (moved.length) {
       area.appendChild(h('div', { class: 'subhead', text: '한 옥타브 바꿔 부르면 되는 곡 · ' + moved.length + '곡' }));
-      appendList(area, moved.map(function (s) { return { song: s }; }));
+      appendList(area, toItems(moved));
     }
     v.appendChild(area);
     v.appendChild(h('div', { class: 'note', text: '음역 자료가 있는 곡 ' + withHigh.length + '곡 / 전체 ' + SONGS.length + '곡' }));
@@ -380,9 +384,22 @@
     var i = GROUP_ORDER.indexOf(state.group) + dir;
     if (i >= 0 && i < GROUP_ORDER.length) setGroup(GROUP_ORDER[i]);
   }
+  // 인기순: 인기차트 순서. 차트에 없는 곡(pop 없음)은 그 뒤에 제목순
   function popCmp(a, b) {
     var pa = a.pop == null ? 1e9 : a.pop, pb = b.pop == null ? 1e9 : b.pop;
-    return pa - pb;
+    if (pa !== pb) return pa - pb;
+    var ta = String(a.title || ''), tb = String(b.title || '');
+    return ta < tb ? -1 : ta > tb ? 1 : 0;
+  }
+  function plainItems(list) { return list.map(function (s) { return { song: s }; }); }
+  // 인기순으로 늘어놓은 목록에서 차트에 없는 곡이 시작되는 자리에 한 줄을 끼운다(왜 순서가 바뀌는지 보이도록)
+  function chartItems(list) {
+    var items = [], cut = false;
+    list.forEach(function (s, i) {
+      if (!cut && s.pop == null) { cut = true; items.push({ divider: '인기차트에 없는 곡 · ' + (list.length - i) + '곡 · 제목순' }); }
+      items.push({ song: s });
+    });
+    return items;
   }
 
   // ---------- 나선 탭 ----------
@@ -416,7 +433,7 @@
       h('b', { text: '이 음이 최고음인 곡 ' + songs.length + '곡' }),
       listenBtn(midi, '이 음 듣기', '▶ 듣기')
     ]));
-    appendList(area, songs.map(function (s) { return { song: s }; }), '이 음이 최고음인 곡이 없어요.');
+    appendList(area, chartItems(songs), '이 음이 최고음인 곡이 없어요.');
   }
   function viewChart(v) {
     v.appendChild(chipRow(GENRES, state.chartGenre, function (k) { state.chartGenre = k; render(); }));
@@ -437,6 +454,7 @@
     if (DATA.chart && DATA.chart.source) v.appendChild(h('div', { class: 'note', text: DATA.chart.source + ' · ' + DATA.chart.from + ' ~ ' + DATA.chart.to }));
   }
 
+  var SEARCH_MAX = 100;
   function viewSearch(v) {
     var out = h('div');
     var inp = h('input', { class: 'input', type: 'search', placeholder: '제목 · 가수 · TJ 번호', value: state.query, autocomplete: 'off' });
@@ -446,7 +464,8 @@
       if (!q) { out.appendChild(h('div', { class: 'empty', text: '제목, 가수, TJ 번호로 찾아 보세요.' })); return; }
       var hit = SONGS.filter(function (s) { return norm(s.title).indexOf(q) >= 0 || norm(s.artist).indexOf(q) >= 0 || String(s.tj).indexOf(q) >= 0; });
       hit.sort(popCmp);
-      appendList(out, hit.slice(0, 100).map(function (s) { return { song: s }; }), '찾는 곡이 없어요.');
+      appendList(out, chartItems(hit.slice(0, SEARCH_MAX)), '찾는 곡이 없어요.');
+      if (hit.length > SEARCH_MAX) out.appendChild(h('div', { class: 'note', text: hit.length + '곡 중 ' + SEARCH_MAX + '곡만 보여요. 가수 이름이나 제목을 더 적어 보세요.' }));
     }
     inp.addEventListener('input', function () { state.query = inp.value; introLeft = 0; run(); });
     v.appendChild(inp); v.appendChild(out);

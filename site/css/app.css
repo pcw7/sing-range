@@ -97,6 +97,7 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .how b { display: block; margin-bottom: 4px; }
 
 .subhead { margin: 18px 4px 8px; font-size: 13px; font-weight: 600; color: var(--dim); }
+.subhead.sub { margin-top: 14px; font-size: 12px; font-weight: 400; }
 .credit { color: var(--dim); font-size: 11px; line-height: 1.5; text-align: center; padding: 6px 10px 18px; }
 .chips { scrollbar-width: none; }
 .chips::-webkit-scrollbar { display: none; }

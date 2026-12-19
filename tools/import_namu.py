@@ -4,7 +4,8 @@
   2) db/songs.csv       — 차트 곡과 제목 · 가수가 맞는 것에 TJ 번호를 붙여 넣는다
 
 songs.csv 에서 출처가 '나무위키'로 시작하지 않는 줄(직접 넣은 값)은 건드리지 않고, 그 곡은 덮어쓰지 않는다.
-성별 칸은 db/artist_gender.csv (가수,성별) 가 있으면 그것으로 채운다.
+성별 칸은 적힌 최고음을 낸 목소리의 성별이다: 위키 줄이 남성 · 여성 가수 절에 있으면 그것, 아니면
+db/artist_gender.csv (가수,성별 — 가수 칸은 TJ 표기 또는 위키 목록의 가수 칸)에서 음을 낸 사람 → 곡의 가수 순으로 찾는다.
 
 차트 밖 곡: db/tj_lookup.csv (tools/lookup_tj.py 가 만든다)에서 상태가 match 인 줄은 TJ 표기 제목 · 가수와 TJ 번호로
 songs.csv 에 함께 넣는다(차트 곡과 같은 규칙 · 같은 출처 표기). 같은 TJ 번호로 가는 위키 줄은 combine 으로 합친다.
@@ -220,6 +221,34 @@ def find_gender(genders, artist):
     return genders.get(gender_key(artist)) or genders.get(gender_key(primary)) or ""
 
 
+SINGER_SEP = re.compile(r"\s*(?:,|·|•|&|/)\s*")
+
+
+def singer_gender(genders, cell):
+    """위키 가수 칸(그 음을 낸 사람)의 성별. 여러 명이 적혀 있으면 모두 같은 성별일 때만 쓴다."""
+    text = unicodedata.normalize("NFKC", cell or "")
+    whole = genders.get(gender_key(text))
+    if whole:
+        return whole
+    names = [n.strip() for n in SINGER_SEP.split(re.sub(r"\([^)]*\)", "", text)) if n.strip()]
+    found = {genders.get(gender_key(n), "") for n in names}
+    return found.pop() if len(found) == 1 else ""
+
+
+def pick_gender(genders, artist, hits, high):
+    """곡의 성별 = 적힌 최고음을 낸 목소리의 성별.
+
+    ① 위키 줄이 '남성 가수 / 여성 가수' 절에 있으면 그것  ② 위키 줄의 가수(그 음을 낸 사람)가 성별표에 있으면 그것
+    ③ 곡의 가수 칸 전체가 성별표에 있으면 그것, 없으면 맨 앞 가수.
+    피처링 · 듀엣 곡은 곡의 가수 칸과 음을 낸 사람이 다를 수 있어서 ②를 ③보다 먼저 본다.
+    줄이 여럿이면 고른 최고음과 같은 값을 낸 줄을 먼저 본다(구성원 · 듀엣 상대마다 줄이 따로 있을 때).
+    """
+    ordered = sorted(hits, key=lambda e: e["high"] != high)      # 안정 정렬 — 고른 값을 낸 줄이 앞으로
+    return (next((e["gender"] for e in ordered if e["gender"]), "")
+            or next((g for g in (singer_gender(genders, e["artist"]) for e in ordered) if g), "")
+            or find_gender(genders, artist))
+
+
 def load_gender():
     if not GENDER_CSV.exists():
         return {}
@@ -247,8 +276,7 @@ def off_chart_rows(lookup, by_title, chart_songs, manual, genders):
         low, high, memo = combine(hits)
         if low is None and high is None:
             continue
-        gender = next((e["gender"] for e in hits if e["gender"]), "") or find_gender(genders, artist) \
-            or next((g for g in (find_gender(genders, e["artist"]) for e in hits) if g), "")
+        gender = pick_gender(genders, artist, hits, high)
         docs = sorted({e["doc"] for e in hits})
         out.append({
             "tj": tj, "제목": title, "가수": artist, "성별": gender,
@@ -330,7 +358,7 @@ def main():
         if low is None and high is None:
             continue
         conflicts += any("여러 값" in m for m in memo)
-        gender = next((e["gender"] for e in main_hits if e["gender"]), "") or find_gender(genders, song["artist"])
+        gender = pick_gender(genders, song["artist"], main_hits, high)
         docs = sorted({e["doc"] for e in main_hits})
         out.append({
             "tj": tj, "제목": song["title"], "가수": song["artist"], "성별": gender,
