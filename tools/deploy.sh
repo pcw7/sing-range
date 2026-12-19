@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# 배포 한 번에: 시험 → 도장 확인 → main 올리기 → site/ 를 gh-pages 로 올리기 → 빌드 대기 → 공개 주소 확인
+# 배포 한 번에: 시험 → 브라우저 점검 → 도장 확인 → main 올리기 → site/ 를 gh-pages 로 올리기 → 빌드 대기 → 공개 주소 확인
 #   bash tools/deploy.sh
 # 커밋하지 않은 변경이 있거나 도장이 낡았으면 멈춘다(먼저 `python -X utf8 tools/stamp_assets.py` 후 커밋).
 set -euo pipefail
@@ -7,6 +7,11 @@ cd "$(dirname "$0")/.."
 BASE="https://pcw7.github.io/singrange"
 
 node tests/run.js | tail -1
+# 창 없는 브라우저로 앱을 한 바퀴(브라우저가 없으면 건너뛴다). 끄려면 SKIP_SMOKE=1 bash tools/deploy.sh
+if [ "${SKIP_SMOKE:-0}" != "1" ]; then
+  set +e; bash tools/smoke.sh | tail -1; rc=${PIPESTATUS[0]}; set -e
+  [ "$rc" != "1" ] || { echo "브라우저 점검에서 멈춥니다(bash tools/smoke.sh 로 자세히 본다)."; exit 1; }
+fi
 python -X utf8 tools/stamp_assets.py --check
 if [ -n "$(git status --porcelain)" ]; then
   echo "커밋하지 않은 변경이 있어 멈춥니다."; git status --short; exit 1

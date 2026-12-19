@@ -1,0 +1,70 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>smoke</title>
+<!-- 창 없는 브라우저로 앱을 한 바퀴 돌려 본다. tools/smoke.sh 가 이 쪽을 열어 #out 의 글을 읽는다(사람이 열어도 된다). -->
+<body style="margin:0;background:#222;color:#ddd">
+<pre id="out">start</pre>
+<script>
+var out = document.getElementById('out');
+function log(s) { out.textContent += '\n' + s; }
+var CASES = [
+  { name: '남 보통 · 효과 끔', fx: '0', range: { low: 43, high: 67, voice: 'm' } },
+  { name: '여 보통 · 효과 켬 · 일행 2명', fx: '1', range: { low: 55, high: 74, voice: 'f' },
+    party: [{ id: 'a', name: '가', low: 40, high: 64, voice: 'm' }, { id: 'b', name: '나', low: 52, high: 70, voice: 'f' }] },
+  { name: '음역 없음(첫 방문)', fx: '0', range: null }
+];
+function run(i) {
+  if (i >= CASES.length) { log('done'); return; }
+  var c = CASES[i];
+  ['range', 'party', 'who', 'favs', 'queue', 'fx'].forEach(function (k) { localStorage.removeItem('karaoke.' + k + '.v1'); });
+  localStorage.setItem('karaoke.fx.v1', c.fx);
+  if (c.range) localStorage.setItem('karaoke.range.v1', JSON.stringify(c.range));
+  if (c.party) { localStorage.setItem('karaoke.party.v1', JSON.stringify(c.party)); localStorage.setItem('karaoke.who.v1', JSON.stringify('all')); }
+  var f = document.createElement('iframe');
+  f.style.cssText = 'width:360px;height:700px;border:0;display:block';
+  f.onload = function () {
+    var d = f.contentDocument, w = f.contentWindow, errs = [];
+    w.addEventListener('error', function (e) { errs.push(e.message); });
+    function q(s) { return Array.prototype.slice.call(d.querySelectorAll(s)); }
+    function timed(fn) { var t = performance.now(); fn(); return Math.round(performance.now() - t); }
+    try {
+      var line = ['[' + c.name + '] 곡 ' + w.KARAOKE_DATA.songs.length];
+      var tabs = q('#tabs button');
+      if (tabs.length !== 5) throw new Error('탭이 ' + tabs.length + '개');
+      tabs.forEach(function (b) {
+        var ms = timed(function () { b.click(); });
+        line.push(b.textContent.trim() + ' ' + ms + 'ms/' + q('.card').length + '장');
+        if (ms > 1500) errs.push(b.textContent.trim() + ' 탭이 느림 ' + ms + 'ms');
+      });
+      if (c.range) {
+        tabs[0].click();
+        q('.group-pick .chip').forEach(function (b, k) { var ms = timed(function () { q('.group-pick .chip')[k].click(); }); line.push('묶음' + k + ' ' + ms + 'ms'); });
+        line.push('묶음 글: ' + q('.group-pick .chip').map(function (b) { return b.textContent; }).join(' '));
+        tabs[2].click();
+        var up = q('.spr-btn')[1];
+        if (!up) throw new Error('나선이 없음');
+        for (var k = 0; k < 6; k++) up.click();
+        line.push('나선 ' + (d.querySelector('.sp-head b') || {}).textContent);
+      }
+      tabs[3].click();
+      var inp = d.querySelector('input[type=search]');
+      inp.value = '사랑';
+      line.push('검색 ' + timed(function () { inp.dispatchEvent(new w.Event('input', { bubbles: true })); }) + 'ms/' + q('.card').length + '장');
+      var first = q('.card')[0];
+      if (!first) throw new Error('검색 결과가 없음');
+      first.click();
+      if (!d.querySelector('.sheet')) throw new Error('곡 상세가 열리지 않음');
+      d.querySelector('.sheet .close').click();
+      var ox = d.documentElement.scrollWidth - d.documentElement.clientWidth;
+      if (ox > 0) errs.push('가로 넘침 ' + ox + 'px');
+      log(line.join(' · '));
+    } catch (e) { errs.push(e.message); }
+    errs.forEach(function (m) { log('ERR [' + c.name + '] ' + m); });
+    document.body.removeChild(f);
+    setTimeout(function () { run(i + 1); }, 50);
+  };
+  f.src = '../site/index.html';
+  document.body.appendChild(f);
+}
+run(0);
+</script>
