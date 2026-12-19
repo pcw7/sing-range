@@ -27,6 +27,8 @@ site/css/app.css
 site/js/notes.js     음 이름 ↔ MIDI 번호          → window.Notes
 site/js/fit.js       음역 맞춤 판정 (순수 함수)    → window.Fit
 site/js/pitch.js     마이크로 음높이 재기          → window.Pitch
+site/js/sound.js     음 들려주기                   → window.Sound
+site/js/stage.js     측정 무대                     → window.Stage
 site/js/app.js       화면
 site/data/data.js    (이미 있음 · 생성물)          → window.KARAOKE_DATA
 tests/run.js         node tests/run.js
@@ -152,13 +154,13 @@ Fit.judge(song, user) → { status, key, octave, over, under, headroom, highOnly
 - 대략 고르기 — 버튼 6개 (값은 대략적인 것임을 적는다):
   남 · 낮은 편 40–62 / 남 · 보통 43–67 / 남 · 높은 편 45–71 / 여 · 낮은 편 52–69 / 여 · 보통 55–74 / 여 · 높은 편 57–77
 - 직접 고르기 — 최저음 · 최고음 각각 `−` `+` 단추로 반음씩. "2옥타브 솔 (G4)" 처럼 보여 준다.
-- 마이크로 재기 — 아래 8절.
+- 마이크로 재기 — 단추 하나(측정 무대로 이동). 아래 8절.
 - 안내 글: "최고음은 한 번 겨우 내는 음이 아니라, 노래하면서 편하게 낼 수 있는 가장 높은 음으로 넣어 주세요."
 - `localStorage` 의 `karaoke.range.v1` 에 `{low, high, voice}` 로 저장한다.
 
 ### 추천 탭 (첫 화면)
 
-- 음역을 아직 안 정했으면: 음역을 정하는 세 가지 방법(대략 고르기 · 직접 고르기 · 마이크)을 안내하는 카드.
+- 음역을 아직 안 정했으면: "먼저 내 음역을 알려 주세요" + 목소리 고르기(남성 · 여성) + `마이크로 내 음역 재기`(목소리를 고르기 전에는 못 누름) + `대략 고르기 · 직접 고르기`.
 - 정했으면: `원키` · `키 조절` · `도전` 세 묶음(각 곡 수 표시) 중 하나를 골라 본다.
   - 장르 칩(전체 + 장르들), 정렬 `인기순`(기본, `pop` 순 · null 은 뒤) / `잘 맞는 순`.
   - 맨 아래에 "음역 자료가 있는 곡 N곡 / 전체 M곡" 을 적는다.
@@ -190,16 +192,24 @@ Fit.judge(song, user) → { status, key, octave, over, under, headroom, highOnly
 - 자료 상태: `검증됨` 또는 `미검증`, 출처, 덧붙임.
 - 링크: "TJ 노래방 영상 찾기" → `https://www.youtube.com/user/ziller/search?query=<TJ번호>` (새 창).
 
-## 8. 마이크로 재기 — `Pitch`
+## 8. 마이크로 재기 — `Pitch` · 측정 무대 `Stage` · 소리 `Sound`
 
-- `Pitch.detect(float32Array, sampleRate)` → Hz 또는 null. 순수 함수. 자기상관 방식(60Hz ~ 1100Hz 탐색,
-  포물선 보간), 소리가 작으면(RMS 0.01 미만) null.
-- `Pitch.start({onPitch, onError})` / `Pitch.stop()` — `getUserMedia` (echoCancellation · noiseSuppression ·
-  autoGainControl 끔) → `AnalyserNode`(fftSize 4096) → 프레임마다 `detect`.
-- 재는 순서: ① "편하게 낼 수 있는 가장 낮은 '아~'" ② "가장 높은 '아~'". 같은 음(반올림한 MIDI)이 0.35초 이상 이어지면
-  '낸 음'으로 친다. ①에서는 낸 음 중 가장 낮은 것, ②에서는 가장 높은 것을 크게 보여 주고 `다시` · `이 음으로` 단추를 둔다.
-- 마이크를 못 쓰면(권한 거부 · 지원 안 함 · 보안 연결 아님): "마이크를 쓸 수 없어요. 직접 고르기를 이용해 주세요.
-  (마이크는 https 주소나 localhost 에서만 켜집니다)".
+- `Pitch.analyze(buf, sampleRate)` → `{hz, clarity, level}`. 약 12kHz 로 솎은 뒤 정규화 자기상관(60Hz ~ 1100Hz, 포물선 보간).
+  level 은 RMS(0.006 미만이면 hz null), clarity 는 고른 봉우리의 값(0.5 미만이면 hz null). `Pitch.detect` 는 `analyze().hz`.
+- `Pitch.createTracker(opts)` — 시계 없는 상태 기계. `push(tMs, hz, clarity)` → `{midi, note, progress, locked}`.
+  선명도 0.8 이상인 음이 ±0.8반음 안에서 0.5초 이어지면 그 순간 한 번만 `locked`(정수 음). 150ms 이하의 끊김은 이어 주고,
+  음이 벗어나면 새 구간. 0옥 도(MIDI 36) 아래 · 86 위는 버린다(전기 잡음 50 · 60Hz 가 최저음으로 잡히지 않게).
+  **이 값들(문턱 0.006 · 선명도 0.8 · 허용 폭 0.8 · 0.5초)은 실제 목소리 없이 정한 것이다** — 휴대폰에서 안 잡히거나 엉뚱하게 잡히면 여기부터 고친다.
+- `Pitch.start({onFrame, onPitch, onError})` / `Pitch.stop()` — AudioContext 는 start 를 부른 자리(클릭 안)에서 바로 만들고
+  마이크가 오면 resume. 울림 제거 · 잡음 억제는 끄고(길게 끄는 음을 지운다) 자동 음량 조절만 켠다(기기마다 음량 차이가 커서). 초당 30회 이하로 분석해 `onFrame({hz, clarity, level, t})`. `getFloatTimeDomainData` 가 없으면 바이트 판으로 대신.
+- 재기는 측정 무대(`Stage.open`, 파일 `stage.js`)에서 한다. 내 음역 편집 창의 '마이크로 재기' 단추 · 첫 방문 화면의 단추가 연다.
+  끝나면 `onDone({low, high})` 로 음역을 저장하고 추천 탭 '원키' 맨 위로 간다. 처음 음역을 대략 · 직접 고르기로 정한 경우
+  '완료' 뒤에 `Stage.reveal` 로 결과 화면만 보인다(이미 음역이 있던 사람이 고칠 때는 없음).
+- 마이크를 못 쓰면(`Stage` 없음 · `getUserMedia` 없음 · 권한 거부): "이 환경에서는 마이크를 쓸 수 없어요(https 주소나 localhost 에서만 켜집니다)."
+  마이크 단추는 숨기고 직접 고르기를 이용하게 한다.
+- `Sound.play(midi, {ms})` — '이 음 들어보기'. 휴대폰 스피커가 낮은 기본음을 못 내므로 배음 1~6 을 섞은 음색(PeriodicWave) +
+  저역 통과 필터 + 부드러운 시작 · 끝으로 낸다. AudioContext 는 첫 재생 때(클릭 안에서) 만든다. `Sound.supported()` 가 거짓이면 단추를 만들지 않는다.
+  곡 상세의 최고음 · 최저음 옆, '권하는 키' 구역, 음역 편집의 최저 · 최고음 옆에 있다. 소리가 안 나면 무음 모드 안내를 한 줄 둔다.
 
 ## 9. 시험 — `node tests/run.js`
 

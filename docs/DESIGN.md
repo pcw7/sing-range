@@ -26,3 +26,13 @@
 4. 같은 값의 재렌더에서 효과를 되풀이하지 않는다(카운트업은 마지막 값 기억, 찜은 단추만 바꿈).
 5. 판정 로직(fit.js)과 섞지 않는다. 색 · 시간은 변수나 FX 함수로만 쓰고 숫자를 흩뿌리지 않는다.
 6. 폭 360px 에서 가로 넘침 없음. 외부 글꼴 · 라이브러리 · module 스크립트 금지(file:// 로 열려야 한다).
+
+## 측정 무대 (2단계, `site/js/stage.js` + `css/stage.css`, 전역 `Stage`)
+- 전체 화면 고정 층(z 50, `100dvh`, 뒤 스크롤 잠금). 닫기 ✕ · Esc · 화면 가려짐 → source 끄고 `onCancel()`. RAF 는 열려 있는 동안만, 닫으면 리스너 · 타이머 · 캔버스 정리.
+- 재는 단계: 별빛 터널(별 140개, 목소리 높을수록 빠름, 색 = `pitchColor`) · 유지 고리(tracker progress) · 액체 게이지(MIDI 36~84, 도마다 눈금). `Pitch.createTracker` 의 `locked` 가 ① 낮을 때만 ② 높을 때만 잡힌 음을 바꾼다(`burst` + 진동 10ms + 이름 튐 420ms).
+- `▶ 듣기` 중과 그 뒤 300ms 는 프레임을 버리고 tracker 를 reset. 단계는 `.stg[data-step]`.
+- 결과: 음역 띠 차오름 0.6초, 구슬 떨어지기 약 2초(통마다 최대 90개, 넘으면 구슬 1개 = N곡, 눌러서 건너뜀), 곡 수 카운트업 1.5초.
+  통은 남는 높이를 채우고(164~334px), 구슬 지름은 가장 찬 통이 72% 쯤 차도록 고른다(`_beadSize`, 통 셋이 같은 크기). 물리 엔진 없이 `_slots` 로 자리를 미리 정한다.
+- `FX.enabled()` 꺼짐: 별은 멈춘 한 장, 물결 · 낙하 · 카운트업 없이 끝 모습. 게이지 높이와 유지 고리는 정보라 그대로.
+- API: `Stage.open({groups, onDone, onCancel, source})`, `Stage.reveal({low, high, groups, onDone, onRetry})`, `close()`, `isOpen()`. `groups` 는 함수 `(low, high) -> {ok, shift, challenge}`(곡별 최고음 배열)도 받는다.
+- 시험용: `_spanText(low, high)`, `_beadPlan(groups, cap)`, `_slots(n, binW, d)`(tests/stage_tests.js). 확인 쪽: tests/stage_preview.html.

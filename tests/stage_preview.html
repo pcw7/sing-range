@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="ko"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>측정 무대 미리 보기</title>
+<link rel="stylesheet" href="../site/css/app.css"><link rel="stylesheet" href="../site/css/stage.css">
+</head><body>
+<div style="padding:16px;display:flex;flex-direction:column;gap:10px;max-width:420px">
+  <button class="btn" id="fake">가짜 목소리로 재기</button>
+  <button class="btn" id="real">진짜 마이크로 재기</button>
+  <button class="btn" id="rev">결과만 보기(reveal)</button>
+  <button class="btn" id="fx">효과 켬/끔 전환(새로고침)</button>
+  <pre id="log" style="color:#9a9cab;font-size:12px;white-space:pre-wrap"></pre>
+</div>
+<script src="../site/js/notes.js"></script><script src="../site/js/fx.js"></script><script src="../site/js/pitch.js"></script>
+<script src="../site/js/sound.js" onerror="void 0"></script><script src="../site/js/stage.js"></script>
+<script>
+function log(s) { document.getElementById('log').textContent = s + '\n' + document.getElementById('log').textContent; }
+// Pitch.createTracker 가 아직 없으면 쓰는 작은 대체품(미리 보기 전용)
+if (!window.Pitch) window.Pitch = {};
+if (!Pitch.createTracker) Pitch.createTracker = function () {
+  var sum = 0, n = 0, t0 = 0, lastOk = 0, mid = null, done = false;
+  function reset() { sum = 0; n = 0; t0 = 0; done = false; }
+  return { reset: function () { reset(); mid = null; }, push: function (t, hz, cl) {
+    var ok = hz && cl >= 0.8, m = ok ? Notes.freqToMidi(hz) : null;
+    if (ok) { if (n && Math.abs(m - sum / n) > 0.6) reset(); if (!n) t0 = t; sum += m; n++; lastOk = t; mid = mid == null ? m : mid + (m - mid) * 0.5; }
+    else if (t - lastOk > 150) { reset(); mid = null; }
+    var prog = n ? Math.min(1, (t - t0) / 500) : 0, lock = null;
+    if (n && !done && prog >= 1) { done = true; lock = Math.round(sum / n); }
+    return { midi: t - lastOk > 150 ? null : mid, note: n ? Math.round(sum / n) : null, progress: prog, locked: lock };
+  } };
+};
+// 가짜 source: 무대의 data-step 에 맞춰 낮은 음 -> 높은 음 대본을 낸다
+function fakeSource() {
+  var timer = 0, step = 0, t0 = 0;
+  return {
+    start: function (cb) {
+      timer = setInterval(function () {
+        var el = document.querySelector('.stg[data-step]'), s = el ? +el.getAttribute('data-step') : 0, now = performance.now();
+        if (s !== step) { step = s; t0 = now; }
+        var e = (now - t0) / 1000, hz = null, lvl = 0.0;
+        if (step === 1) { if (e > 1.5 && e < 2.5) hz = 300 - (300 - 98) * (e - 1.5); else if (e >= 2.5 && e < 4.2) hz = 98; }
+        if (step === 2) { if (e > 1.2 && e < 2.4) hz = 200 + (700 - 200) * (e - 1.2) / 1.2; else if (e >= 2.4 && e < 4.2) hz = 700; }
+        if (hz) { hz *= 1 + Math.sin(now / 90) * 0.004; lvl = 0.15 + 0.1 * Math.sin(now / 130); }
+        cb.onFrame({ hz: hz, clarity: hz ? 0.95 : 0, level: hz ? lvl : 0.002, t: now });
+      }, 33);
+    },
+    stop: function () { clearInterval(timer); timer = 0; step = 0; }
+  };
+}
+var groups = function (lo, hi) { return { ok: arr(60, 55), shift: arr(127, 60), challenge: arr(20, 70) }; };
+function arr(n, base) { var r = []; for (var i = 0; i < n; i++) r.push(base + (i * 7) % 22); return r; }
+function opts() { return { groups: groups, onDone: function (r) { log('onDone ' + JSON.stringify(r)); }, onCancel: function () { log('onCancel'); } }; }
+document.getElementById('fake').onclick = function () { var o = opts(); o.source = fakeSource(); Stage.open(o); };
+document.getElementById('real').onclick = function () { Stage.open(opts()); };
+document.getElementById('rev').onclick = function () { var o = opts(); o.low = 43; o.high = 67; o.onRetry = function () { log('onRetry'); }; Stage.reveal(o); };
+document.getElementById('fx').onclick = function () { FX.setEnabled(!FX.enabled()); location.reload(); };
+log('효과 ' + (FX.enabled() ? '켜짐' : '꺼짐'));
+</script></body></html>
