@@ -56,10 +56,44 @@ module.exports = function (test, assert) {
     assert.strictEqual(r.over, 1);
     assert.strictEqual(r.under, 0);
     assert.strictEqual(r.status, 'challenge');
-    // 둘 다 등급 밖이면 넘침이 작은 쪽
+    // 한 옥타브 내리면 음역 안에 들어오는 곡은 내린다
     var f = Fit.judgeAtKey({ low: 55, high: 76, gender: 'f' }, u, 0);
     assert.strictEqual(f.octave, -1);
     assert.strictEqual(f.over, 0);
+    assert.strictEqual(f.under, 0);
+  });
+
+  test('키 고정 판정: 둘 다 등급 밖이면 벗어난 양이 작은 옥타브 (넘침 3 · 모자람 2 > 넘침 0 · 모자람 14)', function () {
+    var u = { low: 43, high: 67, voice: 'm' }, s = { low: 42, high: 71, gender: 'm' };
+    var r = Fit.judgeAtKey(s, u, -1);
+    assert.strictEqual(r.octave, 0);
+    assert.strictEqual(r.over, 3);
+    assert.strictEqual(r.under, 2);
+    assert.strictEqual(r.status, 'hard');
+    // 키마다 벗어난 양(넘침 × 2 + 모자람)이 가장 작은 옥타브인지 전부 확인
+    for (var k = -6; k <= 6; k++) {
+      var got = Fit.judgeAtKey(s, u, k), best = Infinity;
+      [0, -12, 12].forEach(function (oo) {
+        var ov = Math.max(0, s.high + oo + k - u.high), un = Math.max(0, u.low - (s.low + oo + k));
+        best = Math.min(best, 2 * ov + un);
+      });
+      if (got.over > 2 || got.under > 3) assert.strictEqual(2 * got.over + got.under, best, '키 ' + k);
+    }
+  });
+
+  test('전체 판정: 권하는 조합은 어떤 (옥타브, 키)보다 벗어난 양이 크지 않다 (같은 등급 안에서)', function () {
+    SONGS.forEach(function (s) {
+      if (s.high == null || s.low == null) return;
+      PRESETS.forEach(function (u) {
+        var r = Fit.judge(s, u), mine = 2 * r.over + r.under, mr = rk(r.over, r.under);
+        [0, -12, 12].forEach(function (oo) {
+          for (var k = -6; k <= 6; k++) {
+            var ov = Math.max(0, s.high + oo + k - u.high), un = Math.max(0, u.low - (s.low + oo + k));
+            if (rk(ov, un) === mr) assert.ok(2 * ov + un >= mine, s.tj + ' o' + oo + ' k' + k);
+          }
+        });
+      });
+    });
   });
 
   test('키 고정 모둠 판정: judgeGroup 이 고른 키를 넣으면 judgeGroup 과 같다', function () {

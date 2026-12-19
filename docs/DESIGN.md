@@ -36,3 +36,14 @@
 - `FX.enabled()` 꺼짐: 별은 멈춘 한 장, 물결 · 낙하 · 카운트업 없이 끝 모습. 게이지 높이와 유지 고리는 정보라 그대로.
 - API: `Stage.open({groups, onDone, onCancel, source})`, `Stage.reveal({low, high, groups, onDone, onRetry})`, `close()`, `isOpen()`. `groups` 는 함수 `(low, high) -> {ok, shift, challenge}`(곡별 최고음 배열)도 받는다.
 - 시험용: `_spanText(low, high)`, `_beadPlan(groups, cap)`, `_slots(n, binW, d)`(tests/stage_tests.js). 확인 쪽: tests/stage_preview.html.
+
+## 음역 나선 (`site/js/spiral.js` + `css/spiral.css`, 전역 `Spiral`)
+- 최고음이 같은 곡끼리 한 마디에 모아, 12반음 = 한 바퀴 · 한 옥타브 = 한 층인 나선에 늘어놓은 장면. 곡 목록은 앱이 그리고 Spiral 은 장면과 조작만 맡는다.
+- 마디는 `translate3d` 로만 놓는다(부모를 돌리지 않아 글자가 늘 정면). `d = midi − cursor` 에서 각도 `d × 30°`, `x = R·sin`, `z = R·cos − R`, `y = −d × stepY`. 뒤로 갈수록 흐리고(`depth` 0~1) 작다(`perspective`). 먼 마디(|d| ≥ 13 또는 장면 밖)는 `display:none`.
+- 마디 지름: 0곡 8px, 곡이 있으면 18~44px(곡 수의 제곱근에 비례, 가장 많은 음 = 44px). 색 = `FX.pitchColor(midi)`. 내 음역 안은 밝고 빛나며(`box-shadow`), 밖은 어두운 막을 덮는다. 양 끝 마디에 "내 최저음" · "내 최고음" 꼬리표. 정면 마디 둘레에 고정 고리.
+- 조작: 끌기(`touch-action: none`, 세로와 가로 중 많이 움직인 축 하나만, 8px 미만은 누르기), 놓으면 가장 가까운 음에 달라붙고 `onSelect`. `▼ 낮게` · `▲ 높게`, 빠른 이동 칩, 키보드(`role="slider"`, ↑→ +1 · ↓← −1 · PageUp/Down ±12 · Home/End). 마우스 휠은 가로채지 않는다.
+- `FX.enabled()`: 켬이면 놓은 뒤 속도만큼 조금 더 미끄러지고 이동은 0.18~0.48초 감속. 끔이면 바로 그 자리로 간다(장면 자체는 같다). 가만히 있을 때는 `requestAnimationFrame` 을 돌리지 않는다.
+- 레일: 마디 아래 캔버스 하나(.spr-rail)에 나선 길을 0.25반음 간격 점으로 이어 그린다(색 = 그 음의 pitchColor, 불투명도 = _node opacity × 0.35, 내 음역 구간은 더 밝고 굵게). 크기는 measure() 에서만 맞추고(DPR 최대 2) paint() 마다 다시 그린다. 효과 끔에서도 그린다.
+- 꼬리표(내 최저음 · 내 최고음)와 도 마디의 옥타브 글자(.spr-oct, --dim 11px, depth 0.35 이상일 때만)는 마디의 자식이 아니라 장면의 따로 된 요소다. z-index 는 마디 < 글자 < 고리. 꼬리표는 마디 오른쪽 옆(오른쪽 밖으로 나가면 왼쪽), 옥타브 글자는 왼쪽 옆이며 마디가 안 보이면 함께 숨긴다.
+- API: `Spiral.mount(el, {songs, pitchOf, range, startMidi, min, max, onSelect})` → `{destroy, setMidi(midi, {animate}), getMidi}`. `destroy` 는 리스너 · 프레임 · DOM 을 모두 정리하고 여러 번 불러도 안전하다.
+- 시험용: `_buckets`, `_geom`, `_node`, `_dragToSemis`, `_snap`(tests/spiral_tests.js). 확인 쪽: tests/spiral_preview.html.

@@ -267,6 +267,7 @@ require('./remote_tests.js')(test, assert);
 // ---- 모둠 판정 · 공유 링크 · 노래로 추정 (tests/logic3b_tests.js) ----
 require('./logic3b_tests.js')(test, assert);
 require('./logic4_tests.js')(test, assert);
+require('./spiral_tests.js')(test, assert);
 
 // ---- PWA: 서비스 워커 · manifest (tests/pwa_tests.js) ----
 require('./pwa_tests.js')(test, assert);

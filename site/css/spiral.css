@@ -1,0 +1,35 @@
+/* 음역 나선 — 규칙은 docs/DESIGN.md "음역 나선". 클래스는 모두 spr- 로 시작한다. */
+.spr { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.spr-head { display: flex; align-items: baseline; gap: 8px; padding: 0 4px; min-height: 40px; }
+.spr-big { font-size: 28px; font-weight: 800; line-height: 1.15; }
+.spr-sci { font-size: 14px; color: var(--dim); }
+.spr-cnt { margin-left: auto; font-size: 15px; font-weight: 700; color: var(--text); }
+
+.spr-scene { position: relative; width: 100%; overflow: hidden; border-radius: 16px; border: 1px solid var(--line);
+  background: radial-gradient(ellipse 60% 70% at 50% 50%, rgba(124,140,255,.12), var(--card) 75%);
+  touch-action: none; user-select: none; -webkit-user-select: none; cursor: grab; outline: none; }
+.spr-scene:active { cursor: grabbing; }
+.spr-scene:focus-visible { box-shadow: var(--neon); }
+
+.spr-n { position: absolute; left: 50%; top: 50%; border-radius: 50%; display: flex; align-items: center; justify-content: center;
+  color: var(--on-accent); font-weight: 800; line-height: 1; will-change: transform; }
+.spr-n::after { content: ""; position: absolute; left: 50%; top: 50%; width: 44px; height: 44px; margin: -22px 0 0 -22px; border-radius: 50%; }
+.spr-n.spr-zero { box-shadow: none; }
+.spr-n.spr-out { background-image: linear-gradient(rgba(16,16,20,.5), rgba(16,16,20,.5)); color: var(--text); }
+.spr-n.spr-in { border: 1.5px solid rgba(255,255,255,.55); }
+.spr-n.spr-zero.spr-in, .spr-n.spr-zero.spr-out { border-width: 0; }
+.spr-n.spr-sel { outline: 2px solid var(--text); outline-offset: 2px; }
+.spr-rail { position: absolute; left: 0; top: 0; z-index: 0; pointer-events: none; }
+.spr-oct { position: absolute; left: 50%; top: 50%; z-index: 150; font-size: 11px; color: var(--dim); white-space: nowrap; pointer-events: none; }
+.spr-tag { position: absolute; left: 50%; top: 50%; z-index: 160; padding: 1px 6px; border-radius: 8px;
+  background: rgba(16,16,20,.85); color: var(--text); font-size: 11px; font-weight: 700; white-space: nowrap; pointer-events: none; }
+.spr-ring { position: absolute; left: 50%; top: 50%; width: 64px; height: 64px; margin: -32px 0 0 -32px; border-radius: 50%; z-index: 300;
+  border: 2px solid var(--user); box-shadow: var(--neon); pointer-events: none; }
+
+.spr-ctrl { display: flex; flex-direction: column; gap: 8px; }
+.spr-row { display: flex; gap: 8px; }
+.spr-btn { flex: 1; min-height: 44px; border-radius: 22px; border: 1px solid var(--user); background: transparent; color: var(--text); font-size: 15px; }
+.spr-btn:disabled { opacity: .35; cursor: default; }
+.spr-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.spr-chip { min-height: 44px; padding: 0 14px; border-radius: 22px; border: 1px solid var(--line); background: var(--card); color: var(--dim); font-size: 14px; }
+.spr-chip:active, .spr-btn:active { background: rgba(124,140,255,.15); color: var(--text); }

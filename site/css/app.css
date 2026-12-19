@@ -170,3 +170,41 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .qtitle { font-size: 18px; font-weight: 700; margin-top: 8px; overflow-wrap: anywhere; }
 .gbtns { display: flex; flex-direction: column; gap: 8px; margin-top: 14px; }
 .share-panel { margin-top: 8px; }
+
+/* ---- 키 바꿔 보기 (곡 상세) ---- */
+.kctl { display: flex; align-items: center; gap: 8px; margin: 4px 0 6px; flex-wrap: wrap; }
+.kstep { flex: none; width: 44px; min-height: 44px; padding: 0; font-size: 20px; }
+.kbig { flex: none; min-width: 64px; text-align: center; font-size: 22px; font-weight: 700; }
+.kback { margin-left: auto; min-height: 44px; border-color: var(--user); color: var(--text); }
+.rbar .ghost { position: absolute; top: 3px; bottom: 3px; border: 1.5px dashed rgba(242,242,245,.7); border-radius: 4px; box-sizing: border-box; }
+.rbar.slide .song, .rbar.slide .tail, .rbar.slide .mark, .rbar.slide .avg, .rbar.slide .ghost { transition: left var(--t-fast) var(--ease), width var(--t-fast) var(--ease), background-position var(--t-fast) var(--ease), background-size var(--t-fast) var(--ease), opacity var(--t-fast), border-color var(--t-fast), background-color var(--t-fast); }
+.kview .rbar { touch-action: pan-y; -webkit-user-select: none; user-select: none; }
+.rbar.peek .song, .rbar.peek .tail, .rbar.peek .mark, .rbar.peek .avg { opacity: .22; }
+.rbar.peek .ghost { border-style: solid; border-color: var(--text); background: rgba(255,255,255,.18); }
+.khint { margin: 4px 0; font-size: 12px; }
+.ksay { margin: 4px 0 2px; font-size: 14px; font-weight: 700; }
+.ksay.good { color: var(--ok); } .ksay.chal { color: var(--challenge); } .ksay.dim { color: var(--dim); }
+
+/* ---- 첫 방문 건반 ---- */
+.kbhero { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 12px; margin-bottom: 10px; cursor: pointer; }
+.kbview { position: relative; height: 92px; overflow: hidden; border-radius: 8px; background: #0b0b0f; }
+.kbin { position: absolute; top: 0; bottom: 0; left: 0; width: 100%; }
+.kbhero.fx .kbin { transition: width 2.2s var(--ease) .4s, left 2.2s var(--ease) .4s; }
+.kbhero.skip .kbin, .kbhero.skip .kbl1, .kbhero.skip .kbl2 { transition: none !important; }
+.kbw { position: absolute; top: 0; height: 62px; background: #e9eaf2; border-right: 1px solid #5b5d6b; border-radius: 0 0 3px 3px; box-sizing: border-box; }
+.kbb { position: absolute; top: 0; height: 38px; background: #17181f; border: 1px solid #000; border-radius: 0 0 2px 2px; box-sizing: border-box; z-index: 1; }
+.kbvoice { display: none; position: absolute; top: 0; height: 70px; background: rgba(124,140,255,.38); border: 1.5px solid var(--user); border-radius: 4px; box-shadow: 0 0 12px rgba(124,140,255,.7); box-sizing: border-box; z-index: 2; pointer-events: none; }
+.kbhero.fx .kbvoice { animation: kbfade .5s var(--ease); }
+@keyframes kbfade { from { opacity: 0; } to { opacity: 1; } }
+.kbband { position: absolute; left: 0; right: 0; top: 66px; height: 6px; border-radius: 3px; background-image: var(--band); }
+.kbl { position: absolute; top: 75px; font-size: 10px; color: var(--dim); }
+.kbtag { min-height: 18px; margin-top: 6px; font-size: 12px; color: var(--user); }
+.kbl1 { font-weight: 700; margin-top: 2px; }
+.kbl2 { color: var(--dim); font-size: 14px; margin-top: 2px; }
+.kbhero.fx .kbl1, .kbhero.fx .kbl2 { opacity: 0; transition: opacity .6s var(--ease) .3s; }
+.kbhero.fx .kbl2 { transition-delay: 1.5s; }
+.kbhero.fx.go .kbl1, .kbhero.fx.go .kbl2 { opacity: 1; }
+
+/* ---- 나선 탭 ---- */
+.sp-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 10px 0 6px; font-size: 15px; }
+.sp-head .btn.listen { margin-left: 0; flex: none; min-height: 44px; }
