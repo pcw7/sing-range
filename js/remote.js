@@ -91,7 +91,7 @@
   function open(o) {
     o = o || {};
     var items = (o.items || []).map(function (it) {
-      return { tj: it.tj, title: it.title || '', artist: it.artist || '', keyText: it.keyText || '', color: it.color || '#c9cbd6', done: !!it.done, down: it.down !== false, up: it.up !== false, mine: !!it.mine };
+      return { tj: it.tj, title: it.title || '', artist: it.artist || '', key: it.key || null, color: it.color || '#c9cbd6', done: !!it.done, down: it.down !== false, up: it.up !== false, mine: !!it.mine };
     });
     if (!items.length) return;
     close(true);
@@ -114,7 +114,7 @@
     listen(document, 'keydown', function (e) {
       if (e.key === 'Escape' || e.keyCode === 27) close();
     });
-    listen(window, 'resize', function () { if (S && !S.finished) drawLed(false); });
+    listen(window, 'resize', function () { if (S && !S.finished) { drawLed(false); drawArt(); } });
     listen(document, 'visibilitychange', function () { if (!document.hidden) requestLock(); });
     // 좌우로 쓸어 넘기기
     var sw = null;
@@ -154,6 +154,7 @@
     x.setAttribute('aria-label', '닫기');
     top.appendChild(x);
     e.main = h('div', 'rm-main');
+    e.art = h('div', 'rm-art');
     e.tjrow = h('div', 'rm-tjrow');
     e.tjrow.appendChild(h('span', 'rm-tjlab', 'TJ'));
     e.ledBox = h('div', 'rm-led');
@@ -168,14 +169,16 @@
       e.up.setAttribute('aria-label', '키 높이기');
       e.khelp = h('div', 'rm-khelp', '키를 바꾸면 내 키로 기억해요');
       e.kclear = btn('rm-kclear', '내 키 지우기', function () { stepKey(0); });
-      e.keyrow.appendChild(e.down); e.keyrow.appendChild(e.khelp); e.keyrow.appendChild(e.kclear); e.keyrow.appendChild(e.up);
+      e.kfoot = h('div', 'rm-kfoot');
+      e.kfoot.appendChild(e.khelp); e.kfoot.appendChild(e.kclear);
+      e.keyrow.appendChild(e.down); e.keyrow.appendChild(e.key); e.keyrow.appendChild(e.up);
     }
     e.title = h('div', 'rm-title');
     e.artist = h('div', 'rm-artist');
-    if (S.showNo) e.main.appendChild(e.tjrow);
-    e.main.appendChild(e.key);
-    if (e.keyrow) e.main.appendChild(e.keyrow);
+    e.main.appendChild(S.showNo ? e.tjrow : e.art);
     e.main.appendChild(e.title); e.main.appendChild(e.artist);
+    e.main.appendChild(e.keyrow || e.key);
+    if (e.kfoot) e.main.appendChild(e.kfoot);
     e.fin = h('div', 'rm-fin');
     e.fin.appendChild(h('div', 'rm-finbig', '다 불렀어요'));
     e.fin.appendChild(h('div', 'rm-finsub', '오늘 부를 곡을 모두 불렀어요.'));
@@ -205,6 +208,14 @@
     if (roll) FX.roll(led, text);
   }
 
+  // 곡의 표지를 크게. 낮은 화면(눕힌 휴대폰)에서는 자리가 없어 뺀다
+  function drawArt() {
+    var e = S.els, vh = window.innerHeight || 640;
+    if (S.showNo || !S.o.art) return;
+    e.art.textContent = '';
+    if (vh >= 520) e.art.appendChild(S.o.art(S.items[S.idx].tj, Math.round(Math.min(280, (window.innerWidth || 360) * 0.66)), Math.round(Math.min(240, vh * 0.27))));
+  }
+
   function show(roll) {
     var e = S.els, it = S.items[S.idx], n = S.items.length;
     S.finished = false;
@@ -219,12 +230,19 @@
     e.main.classList.toggle('is-done', it.done);
     e.done.textContent = it.done ? '불렀어요 · 되돌리기' : (n < 2 ? '불렀어요' : '불렀어요 · 다음 ▶');
     drawLed(roll);
+    drawArt();
   }
 
   function showKey() {
-    var e = S.els, it = S.items[S.idx];
-    e.key.textContent = it.keyText;
-    e.key.style.display = it.keyText ? '' : 'none';
+    var e = S.els, it = S.items[S.idx], k = it.key;
+    e.key.textContent = '';
+    e.key.className = 'rm-key ' + (k ? k.tone : 'none');
+    if (k) {
+      if (k.top) e.key.appendChild(h('small', 'rm-ktop', k.top));
+      e.key.appendChild(h('b', k.main.length > 4 ? 'long' : '', k.main));
+      if (k.sub) e.key.appendChild(h('small', 'rm-ksub', k.sub));
+    }
+    if (!e.keyrow) e.key.style.display = k ? '' : 'none';
     if (!e.keyrow) return;
     e.down.disabled = !it.down; e.up.disabled = !it.up;
     e.khelp.style.display = it.mine ? 'none' : '';
@@ -235,7 +253,7 @@
     if (!S || S.finished) return;
     var it = S.items[S.idx], r = S.o.onKey(it.tj, dir);
     if (!r || !S) return;
-    it.keyText = r.keyText || ''; it.down = r.down !== false; it.up = r.up !== false; it.mine = !!r.mine;
+    it.key = r.key || null; it.down = r.down !== false; it.up = r.up !== false; it.mine = !!r.mine;
     if (G.FX && G.FX.vibrate) G.FX.vibrate(8);
     showKey();
   }
