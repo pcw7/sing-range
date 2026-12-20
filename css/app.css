@@ -146,6 +146,10 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .rm-key { font-size: min(9vw, 36px); font-weight: 800; line-height: 1.2; overflow-wrap: anywhere; }
 .rm-title { font-size: 20px; font-weight: 700; line-height: 1.3; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .rm-artist { color: var(--dim); font-size: 15px; overflow-wrap: anywhere; }
+/* 번호를 보이지 않을 때: 제목 → 가수 → 키 순서로, 제목을 크게 */
+.rm-nonum .rm-title { order: 1; font-size: min(10vw, 40px); font-weight: 800; line-height: 1.25; -webkit-line-clamp: 4; }
+.rm-nonum .rm-artist { order: 2; font-size: 18px; }
+.rm-nonum .rm-key { order: 3; margin-top: 14px; padding: 8px 18px; border: 1px solid var(--line); border-radius: 14px; background: #0a0a0d; }
 .rm-fin { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; text-align: center; }
 .rm-finbig { font-size: 34px; font-weight: 800; }
 .rm-finsub { color: var(--dim); }

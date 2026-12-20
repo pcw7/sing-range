@@ -8,6 +8,9 @@
   SONGS.forEach(function (s) { BY_TJ[s.tj] = s; });
 
   var PAGE = 50;
+  // 노래방 곡 번호(TJ)를 화면에 보일지. 금영(KY) 기계와는 번호가 달라 헷갈려서 꺼 두었다(2026-12-20).
+  // true 로 바꾸면 카드 · 부를 곡 · 곡 상세 · 크게 보기 · 번호 검색이 모두 돌아온다. 번호는 곡의 고유 키로는 계속 쓴다.
+  var SHOW_NO = false;
   var BAR_LO = 36, BAR_HI = 84;
   var KEY_RANGE = 'karaoke.range.v1', KEY_FAV = 'karaoke.favs.v1', KEY_QUEUE = 'karaoke.queue.v1';
   var KEY_PARTY = 'karaoke.party.v1', KEY_WHO = 'karaoke.who.v1', PARTY_MAX = 8;
@@ -199,13 +202,17 @@
     if (i >= 0) favs.splice(i, 1); else favs.push(tj);
     save(KEY_FAV, favs);
   }
+  function numberRow(song) {
+    if (!SHOW_NO) return null;
+    return h('div', { class: 'tj' }, [h('span', { class: 'tjlab', text: 'TJ' }), FX.led(String(song.tj), { size: 20, color: song.high != null ? FX.pitchTint(song.high) : '#c9cbd6' })]);
+  }
   function card(song, rank) {
     var head = h('div', { class: 'head' }, [
       rank != null ? h('div', { class: 'rank', text: String(rank) }) : null,
       h('div', { class: 'info' }, [
         h('div', { class: 'title', text: song.title }),
         h('div', { class: 'artist', text: song.artist }),
-        h('div', { class: 'tj' }, [h('span', { class: 'tjlab', text: 'TJ' }), FX.led(String(song.tj), { size: 20, color: song.high != null ? FX.pitchTint(song.high) : '#c9cbd6' })])
+        numberRow(song)
       ]),
       h('div', { class: 'side' }, [badge(song), h('div', { class: 'acts' }, [addButton(song), favButton(song)])])
     ]);
@@ -285,7 +292,7 @@
     }
     v.appendChild(area);
     v.appendChild(h('div', { class: 'note', text: '음역 자료가 있는 곡 ' + withHigh.length + '곡 / 전체 ' + SONGS.length + '곡' }));
-    v.appendChild(h('div', { class: 'note', style: 'padding-top:0', text: '곡마다 있는 숫자는 TJ미디어 노래방 기계에 누르는 곡 번호예요.' }));
+    if (SHOW_NO) v.appendChild(h('div', { class: 'note', style: 'padding-top:0', text: '곡마다 있는 숫자는 TJ미디어 노래방 기계에 누르는 곡 번호예요.' }));
   }
   // 첫 방문: 목소리를 고른 뒤 마이크로 재거나 직접 고른다
   // ---------- 첫 방문 건반 ----------
@@ -458,12 +465,12 @@
   var SEARCH_MAX = 100;
   function viewSearch(v) {
     var out = h('div');
-    var inp = h('input', { class: 'input', type: 'search', placeholder: '제목 · 가수 · TJ 번호', value: state.query, autocomplete: 'off' });
+    var inp = h('input', { class: 'input', type: 'search', placeholder: SHOW_NO ? '제목 · 가수 · TJ 번호' : '제목 · 가수', value: state.query, autocomplete: 'off' });
     function run() {
       out.textContent = '';
       var q = norm(state.query);
-      if (!q) { out.appendChild(h('div', { class: 'empty', text: '제목, 가수, TJ 번호로 찾아 보세요.' })); return; }
-      var hit = SONGS.filter(function (s) { return norm(s.title).indexOf(q) >= 0 || norm(s.artist).indexOf(q) >= 0 || String(s.tj).indexOf(q) >= 0; });
+      if (!q) { out.appendChild(h('div', { class: 'empty', text: SHOW_NO ? '제목, 가수, TJ 번호로 찾아 보세요.' : '제목이나 가수로 찾아 보세요.' })); return; }
+      var hit = SONGS.filter(function (s) { return norm(s.title).indexOf(q) >= 0 || norm(s.artist).indexOf(q) >= 0 || (SHOW_NO && String(s.tj).indexOf(q) >= 0); });
       hit.sort(popCmp);
       appendList(out, chartItems(hit.slice(0, SEARCH_MAX)), '찾는 곡이 없어요.');
       if (hit.length > SEARCH_MAX) out.appendChild(h('div', { class: 'note', text: hit.length + '곡 중 ' + SEARCH_MAX + '곡만 보여요. 가수 이름이나 제목을 더 적어 보세요.' }));
@@ -509,7 +516,7 @@
     var list = entries.filter(function (e) { return BY_TJ[e.tj]; });
     if (!list.length) return;
     window.Remote.open({
-      items: list.map(remoteItem), index: index,
+      items: list.map(remoteItem), index: index, showNo: SHOW_NO,
       onDone: function (tj, done) { if (inQueue(tj)) setQueue(Q.setDone(queue, tj, done)); },
       onClose: function () { if (state.tab === 'fav') render({ noIntro: true }); }
     });
@@ -520,7 +527,7 @@
     if (!list.length) { v.appendChild(h('div', { class: 'empty', text: '추천이나 검색에서 ＋ 를 눌러 오늘 부를 곡을 담아 보세요.' })); return; }
     if (window.Remote && window.Remote.open) {
       var go = Q.nextIndex(list, -1);
-      v.appendChild(h('button', { class: 'btn primary qgo', type: 'button', text: '번호 크게 보기', onclick: function () { openRemote(list, go < 0 ? 0 : go); } }));
+      v.appendChild(h('button', { class: 'btn primary qgo', type: 'button', text: SHOW_NO ? '번호 크게 보기' : '크게 보기', onclick: function () { openRemote(list, go < 0 ? 0 : go); } }));
     }
     list.forEach(function (e, i) {
       var song = BY_TJ[e.tj];
@@ -531,7 +538,7 @@
           h('div', { class: 'info' }, [
             h('div', { class: 'title', text: song.title }),
             h('div', { class: 'artist', text: song.artist }),
-            h('div', { class: 'tj' }, [h('span', { class: 'tjlab', text: 'TJ' }), FX.led(String(song.tj), { size: 20, color: song.high != null ? FX.pitchTint(song.high) : '#c9cbd6' })])
+            numberRow(song)
           ]),
           h('div', { class: 'side' }, [badge(song)])
         ]),
@@ -667,11 +674,11 @@
   function openDetail(song, from) {
     var r = judgeOf(song);
     var tjText = String(song.tj);
-    var led = FX.led(tjText, { size: 40, color: song.high != null ? FX.pitchTint(song.high) : '#c9cbd6' });
+    var led = !SHOW_NO ? null : FX.led(tjText, { size: 40, color: song.high != null ? FX.pitchTint(song.high) : '#c9cbd6' });
     var c = h('div', null, [
       h('h2', { text: song.title }),
       h('div', { class: 'artist', style: 'color:var(--dim)', text: song.artist }),
-      h('div', { class: 'bigtj' }, [h('span', { class: 'tjlab', text: 'TJ 번호' }), led]),
+      led ? h('div', { class: 'bigtj' }, [h('span', { class: 'tjlab', text: 'TJ 번호' }), led]) : null,
       h('dl', { class: 'kv' }, [
         h('dt', { text: '최고음' }), h('dd', null, [noteText(song.high), listenBtn(song.high, '최고음 듣기')]),
         h('dt', { text: '최저음' }), h('dd', null, [noteText(song.low), listenBtn(song.low, '최저음 듣기')]),
@@ -685,7 +692,7 @@
       c.appendChild(h('p', { class: 'help', text: '내 음역을 정하면 이 곡이 맞는지 알려 드려요.' }));
     }
     if (window.Remote && window.Remote.open) {
-      c.appendChild(h('button', { class: 'btn primary', type: 'button', style: 'width:100%;margin-top:6px', text: '번호 크게 보기', onclick: function () { openRemote([{ tj: song.tj, done: inQueue(song.tj) && queue[Q.indexOf(queue, song.tj)].done }], 0); } }));
+      c.appendChild(h('button', { class: 'btn primary', type: 'button', style: 'width:100%;margin-top:6px', text: SHOW_NO ? '번호 크게 보기' : '크게 보기', onclick: function () { openRemote([{ tj: song.tj, done: inQueue(song.tj) && queue[Q.indexOf(queue, song.tj)].done }], 0); } }));
     }
     var kv = (range && r && r.status !== 'unknown' && song.high != null) ? keyView(song, r) : null;
     if (kv) c.appendChild(kv);
@@ -705,7 +712,7 @@
     c.appendChild(h('p', { text: (song.verified ? '검증됨' : '미검증') + (song.source ? ' · 출처: ' + song.source : '') + (song.memo ? ' · ' + song.memo : '') }));
     c.appendChild(h('a', { class: 'link', href: 'https://www.youtube.com/user/ziller/search?query=' + encodeURIComponent(String(song.tj)), target: '_blank', rel: 'noopener', text: 'TJ 노래방 영상 찾기' }));
     openSheet(c, null, from);
-    FX.roll(led, tjText);
+    if (led) FX.roll(led, tjText);
   }
 
   // ---------- 곡 상세: 키 바꿔 보기 ----------

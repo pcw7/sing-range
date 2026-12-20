@@ -96,13 +96,14 @@
     if (!items.length) return;
     close(true);
     var idx = Math.max(0, Math.min(items.length - 1, o.index | 0));
-    var root = h('div', 'rm');
+    var showNo = o.showNo !== false;   // 거짓이면 번호 대신 제목을 크게 보인다
+    var root = h('div', 'rm' + (showNo ? '' : ' rm-nonum'));
     root.setAttribute('role', 'dialog');
     root.setAttribute('aria-modal', 'true');
-    root.setAttribute('aria-label', '번호 크게 보기');
+    root.setAttribute('aria-label', showNo ? '번호 크게 보기' : '크게 보기');
     root.tabIndex = -1;
     S = {
-      o: o, items: items, idx: idx, root: root, listeners: [], lock: null, finished: false,
+      o: o, showNo: showNo, items: items, idx: idx, root: root, listeners: [], lock: null, finished: false,
       prevFocus: document.activeElement, prevOverflow: [document.documentElement.style.overflow, document.body.style.overflow],
       led: null, ledBox: null, els: {}
     };
@@ -160,7 +161,8 @@
     e.key = h('div', 'rm-key');
     e.title = h('div', 'rm-title');
     e.artist = h('div', 'rm-artist');
-    e.main.appendChild(e.tjrow); e.main.appendChild(e.key); e.main.appendChild(e.title); e.main.appendChild(e.artist);
+    if (S.showNo) e.main.appendChild(e.tjrow);
+    e.main.appendChild(e.key); e.main.appendChild(e.title); e.main.appendChild(e.artist);
     e.fin = h('div', 'rm-fin');
     e.fin.appendChild(h('div', 'rm-finbig', '다 불렀어요'));
     e.fin.appendChild(h('div', 'rm-finsub', '오늘 부를 곡을 모두 불렀어요.'));
@@ -178,6 +180,7 @@
 
   // LED 번호를 지금 폭에 꽉 차게 다시 만든다. roll 이 true 면 굴린다.
   function drawLed(roll) {
+    if (!S.showNo) return;
     var e = S.els, it = S.items[S.idx], text = String(it.tj);
     var box = e.tjrow.clientWidth - e.tjrow.firstChild.offsetWidth - 40;
     var maxH = Math.max(40, Math.floor((window.innerHeight || 640) * 0.22));
