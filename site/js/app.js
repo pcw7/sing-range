@@ -740,6 +740,12 @@
       qlook();
       c.appendChild(qb);
     }
+    if (window.Find) {
+      var finder = function (url, text) { return h('a', { class: 'link', href: url, target: '_blank', rel: 'noopener', text: text }); };
+      c.appendChild(h('h3', { text: '노래방 번호 찾기' }));
+      c.appendChild(h('div', { class: 'finders' }, [finder(window.Find.kyUrl(song.title), '금영(KY)에서 찾기'), finder(window.Find.tjUrl(song.tj), 'TJ에서 찾기')]));
+      c.appendChild(h('p', { class: 'help', text: '그 회사의 검색 결과가 새 창으로 열려요. 금영은 제목으로 찾으니 가수를 확인하세요.' }));
+    }
     c.appendChild(h('h3', { text: '자료 상태' }));
     c.appendChild(h('p', { text: (song.verified ? '검증됨' : '미검증') + (song.source ? ' · 출처: ' + song.source : '') + (song.memo ? ' · ' + song.memo : '') }));
     c.appendChild(h('a', { class: 'link', href: 'https://www.youtube.com/user/ziller/search?query=' + encodeURIComponent(String(song.tj)), target: '_blank', rel: 'noopener', text: 'TJ 노래방 영상 찾기' }));

@@ -302,6 +302,9 @@ require('./remote_tests.js')(test, assert);
 // ---- Keys: 곡마다 내가 고른 키 (tests/keys_tests.js) ----
 require('./keys_tests.js')(test, assert);
 
+// ---- Find: 노래방 회사 곡 검색 주소 (tests/find_tests.js) ----
+require('./find_tests.js')(test, assert);
+
 // ---- 모둠 판정 · 공유 링크 · 노래로 추정 (tests/logic3b_tests.js) ----
 require('./logic3b_tests.js')(test, assert);
 require('./logic4_tests.js')(test, assert);

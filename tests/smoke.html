@@ -54,6 +54,7 @@ function run(i) {
       if (!first) throw new Error('검색 결과가 없음');
       first.click();
       if (!d.querySelector('.sheet')) throw new Error('곡 상세가 열리지 않음');
+      if (q('.sheet .finders a').length !== 2) throw new Error('번호 찾기 단추가 없음');
       // 내 키: 키를 하나 올려 기억하고 → 카드 · 부를 곡 · 크게 보기에 나오는지 ('모두' 기준에서는 단추가 없어야 한다)
       var keep = d.querySelector('.sheet .kkeep'), all = !!c.party;
       if (!!keep === all) throw new Error('내 키 단추가 ' + (keep ? '있으면 안 됨' : '없음'));
