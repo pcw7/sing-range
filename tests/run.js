@@ -64,14 +64,22 @@ chk(10, W, { high: 69, gender: 'm' }, { status: 'shift', key: 5, octave: 0, head
 chk(11, U, { high: 79 }, { status: 'ok', key: 0, octave: -1, highOnly: true, lowGuess: false });
 chk(12, U, { high: 80, gender: 'm' }, { status: 'hard', key: -6, over: 7 });
 // 최저음을 모르는 다른 성별의 곡: 음역 폭을 어림해(남성 곡 19 · 여성 곡 17) 키를 올리고 내리는 쪽도 본다 (설계서 6절 2-나)
-chk(13, WN, { high: 69, gender: 'm' }, { status: 'shift', key: 5, octave: 0, over: 0, under: 0, underRaw: 0, headroom: 0, lowGuess: true });
+chk(13, WN, { high: 69, gender: 'm' }, { status: 'shift', key: 5, octave: 0, over: 0, under: 0, headroom: 0, lowGuess: true });
 chk(14, WN, { high: 62, gender: 'm' }, { status: 'ok', key: 0, octave: 1, lowGuess: true });
-chk(15, WL, { high: 69, gender: 'm' }, { status: 'ok', key: 0, octave: 0, under: 0, underRaw: 0, headroom: 0, lowGuess: true }); // 내 음역 폭(17)이 어림한 폭(19)보다 좁으면 내 폭만큼만 잡는다
+chk(15, WL, { high: 69, gender: 'm' }, { status: 'ok', key: 0, octave: 0, under: 0, headroom: 0, lowGuess: true }); // 내 음역 폭(17)이 어림한 폭(19)보다 좁으면 내 폭만큼만 잡는다
 // 음역이 좁아도 어림만으로 '도전' · '어려움'이 되지 않는다 — 어림한 폭은 내 음역 폭까지만 잡는다
-chk(16, { low: 55, high: 70, voice: 'f' }, { high: 69, gender: 'm' }, { status: 'shift', key: 1, octave: 0, over: 0, under: 0, underRaw: 0, headroom: 0, lowGuess: true });
-chk(17, { low: 57, high: 68, voice: 'f' }, { high: 69, gender: 'm' }, { status: 'shift', key: -1, octave: 0, over: 0, under: 0, underRaw: 0, lowGuess: true });
-chk(18, WN, { low: 50, high: 69, gender: 'm' }, { status: 'shift', key: 5, octave: 0, underRaw: 0, highOnly: false, lowGuess: false }); // 최저음을 알면 어림하지 않는다
+chk(16, { low: 55, high: 70, voice: 'f' }, { high: 69, gender: 'm' }, { status: 'shift', key: 1, octave: 0, over: 0, under: 0, headroom: 0, lowGuess: true });
+chk(17, { low: 57, high: 68, voice: 'f' }, { high: 69, gender: 'm' }, { status: 'shift', key: -1, octave: 0, over: 0, under: 0, lowGuess: true });
+chk(18, WN, { low: 50, high: 69, gender: 'm' }, { status: 'shift', key: 5, octave: 0, highOnly: false, lowGuess: false }); // 최저음을 알면 어림하지 않는다
 chk(19, WN, { high: 74, gender: 'f' }, { status: 'ok', key: 0, octave: 0, highOnly: true, lowGuess: false }); // 같은 성별은 최고음만 본다
+// 낮은 쪽은 너그럽게: 2반음까지 '맞음', 넘침 ≤ 2 이면서 2 × 넘침 + 모자람 ≤ 10 이면 '도전' (설계서 6절 3)
+chk(21, WN, { low: 43, high: 70, gender: 'm' }, { status: 'challenge', key: 4, octave: 0, over: 0, under: 8 });   // 좋니
+chk(22, WN, { low: 42, high: 71, gender: 'm' }, { status: 'challenge', key: 3, octave: 0, over: 0, under: 10 });  // 소주 한잔
+chk(23, WN, { low: 41, high: 71, gender: 'm' }, { status: 'hard', key: 3, octave: 0, over: 0, under: 11 });
+chk(24, U, { low: 43, high: 68, gender: 'm' }, { status: 'shift', key: -1, octave: 0, over: 0, under: 1 });       // 기억의 습작
+chk(25, U, { low: 41, high: 67, gender: 'm' }, { status: 'ok', key: 0, octave: 0, over: 0, under: 2 });
+chk(26, U, { low: 40, high: 67, gender: 'm' }, { status: 'challenge', key: 0, octave: 0, over: 0, under: 3 });
+chk(27, U, { low: 41, high: 60, gender: 'm' }, { status: 'shift', key: 2, octave: 0, under: 0 });                 // 다 넣을 수 있으면 봐주지 않고 다 넣는다
 chk(20, WN, { high: 74 }, { status: 'ok', key: 0, octave: 0, highOnly: true, lowGuess: false }); // 성별을 모르는 곡도 어림하지 않는다
 
 test('Fit: 딱지 · 설명 · 정렬', function () {
@@ -91,10 +99,16 @@ test('Fit: 딱지 · 설명 · 정렬', function () {
   assert.strictEqual(Fit.label(Fit.judge(s7, WN)), '+5키');
   assert.strictEqual(Fit.explain(Fit.judge(s7, WN), s7, WN), '키를 5개 올리면 최고음이 내 최고음(3옥타브 레)에 딱 맞아요. 최저음 자료가 없어 흔한 음역 폭으로 어림했어요.');
   // 어림한 최저음이 모자란 경우는 키를 고정했을 때만 나온다(권하는 키에서는 나오지 않는다)
-  assert.strictEqual(Fit.explain(Fit.judgeAtKey(s7, WN, 0), s7, WN), '원키로는 최저음이 반음 3개쯤 낮을 것 같아요. 도전해 볼 만해요. 최저음 자료가 없어 흔한 음역 폭으로 어림했어요.');
+  assert.strictEqual(Fit.explain(Fit.judgeAtKey(s7, WN, 0), s7, WN), '원키로는 최저음이 반음 5개쯤 낮을 것 같아요. 낮은 소절만 한 옥타브 올려 부르면 도전해 볼 만해요. 최저음 자료가 없어 흔한 음역 폭으로 어림했어요.');
   var s6 = { high: 74, gender: 'm' }, s5 = { low: 47, high: 74 };
   assert.strictEqual(Fit.explain(Fit.judge(s6, U), s6, U), '키를 6개 낮춰도 최고음이 반음 1개 높아요. 도전해 볼 만해요. 최저음 자료가 없어 최고음만으로 판단했어요.');
   assert.strictEqual(Fit.explain(Fit.judge(s5, U), s5, U), '원곡보다 한 옥타브 낮춰 키를 5개 올려도 최저음이 반음 3개 낮아요. 도전해 볼 만해요.');
+  var s21 = { low: 43, high: 70, gender: 'm' }, s24 = { low: 43, high: 68 }, s25 = { low: 41, high: 67 };
+  assert.strictEqual(Fit.explain(Fit.judge(s21, WN), s21, WN), '키를 4개 올려도 최저음이 반음 8개 낮아요. 낮은 소절만 한 옥타브 올려 부르면 도전해 볼 만해요.');
+  assert.strictEqual(Fit.explain(Fit.judge(s24, U), s24, U), '키를 1개 낮추면 최고음이 내 최고음(2옥타브 솔)에 딱 맞아요. 최저음은 반음 1개 낮지만 부를 만해요.');
+  assert.strictEqual(Fit.explain(Fit.judge(s25, U), s25, U), '원키로 부르면 돼요. 최저음은 반음 2개 낮지만 부를 만해요.');
+  // '도전'끼리는 덜 벗어난 곡이 먼저 (키를 덜 바꾸는 것보다)
+  assert.ok(Fit.compare({ status: 'challenge', key: -5, over: 0, under: 3, headroom: 0 }, { status: 'challenge', key: 0, over: 0, under: 9, headroom: 0 }) < 0);
   var a = Fit.judge({ low: 45, high: 65 }, U), b = Fit.judge({ low: 50, high: 69 }, U), c = Fit.judge({}, U);
   assert.ok(Fit.compare(a, b) < 0 && Fit.compare(b, c) < 0);
 });

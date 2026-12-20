@@ -16,7 +16,7 @@ module.exports = function (test, assert) {
   });
   var A = RANGES[1], B = RANGES[4]; // 남 43–67, 여 55–74
   var FIELDS = ['status', 'key', 'over', 'under', 'octave'];
-  var MORE = FIELDS.concat(['underRaw', 'lowGuess', 'highOnly', 'headroom']);
+  var MORE = FIELDS.concat(['lowGuess', 'highOnly', 'headroom']);
   // 판정에 최저음(자료 또는 어림값)을 쓰는가 — 판정 코드와 따로 적어 둔 규칙: 자료가 있거나, 곡과 부르는 사람의 성별이 다를 때
   function hasLow(s, u) { return s.low != null || ((s.gender === 'm' || s.gender === 'f') && s.gender !== u.voice); }
 
@@ -47,7 +47,6 @@ module.exports = function (test, assert) {
         seen++;
         // 권하는 키에서는 어림한 최저음이 내 음역 안에 들어온다 → 상태는 최고음으로만 갈린다
         assert.strictEqual(j.under, 0, s.tj + ' under ' + u.low + '-' + u.high);
-        assert.strictEqual(j.underRaw, 0, s.tj + ' underRaw ' + u.low + '-' + u.high);
         assert.strictEqual(j.status === 'ok' || j.status === 'shift', j.over === 0);
         assert.ok(Math.abs(j.key) <= 6 && Math.abs(j.octave) <= 1);
         if (j.over === 0) assert.ok(j.headroom >= 0);
@@ -123,15 +122,14 @@ module.exports = function (test, assert) {
       cs.forEach(function (us) {
         var g = Fit.judgeGroup(s, us);
         assert.strictEqual(g.members.length, us.length);
-        var mo = 0, mu = 0, mr = 0, hr = Infinity;
+        var mo = 0, mu = 0, hr = Infinity;
         us.forEach(function (u, i) {
           var m = Fit.judgeAtKey(s, u, g.key);
           assert.deepStrictEqual(g.members[i], m);
-          mo = Math.max(mo, m.over); mu = Math.max(mu, m.under); mr = Math.max(mr, m.underRaw); hr = Math.min(hr, m.headroom);
+          mo = Math.max(mo, m.over); mu = Math.max(mu, m.under); hr = Math.min(hr, m.headroom);
         });
         assert.strictEqual(g.over, mo);
         assert.strictEqual(g.under, mu);
-        assert.strictEqual(g.underRaw, mr);
         assert.strictEqual(g.headroom, hr);
         // 모두 최고음만 보는 모둠은 키를 낮추기만 한다. 최저음을 알거나 어림해 쓰는 사람이 있으면 올리는 쪽도 본다.
         if (!us.some(function (u) { return hasLow(s, u); })) assert.ok(g.key <= 0 && g.key >= -6);
@@ -145,14 +143,14 @@ module.exports = function (test, assert) {
     SONGS.forEach(function (s, idx) {
       if (s.high == null || idx % 3 !== 1) return;
       cs.forEach(function (us) {
-        // 고르는 순서: [등급(0 음역 안 · 1 도전 · 2 그 밖), 넘침 × 2 + 모자람, 가장 큰 넘침, 봐주기 전의 모자람, |키|]
-        var rk = function (o, n) { return (o === 0 && n === 0) ? 0 : (o <= 2 && n <= 3) ? 1 : 2; };
-        var g = Fit.judgeGroup(s, us), mine = [rk(g.over, g.under), 2 * g.over + g.under, g.over, g.underRaw, Math.abs(g.key)];
+        // 고르는 순서: [등급(0 음역 안 · 1 도전 · 2 그 밖), 넘침 × 2 + 모자람, 가장 큰 넘침, |키|]
+        var rk = function (o, n) { return (o === 0 && n <= 2) ? 0 : (o <= 2 && 2 * o + n <= 10) ? 1 : 2; };
+        var g = Fit.judgeGroup(s, us), mine = [rk(g.over, g.under), 2 * g.over + g.under, g.over, Math.abs(g.key)];
         var top = us.some(function (u) { return hasLow(s, u); }) ? 6 : 0;
         for (var k = -6; k <= top; k++) {
-          var mo = 0, mu = 0, mr = 0;
-          us.forEach(function (u) { var m = Fit.judgeAtKey(s, u, k); mo = Math.max(mo, m.over); mu = Math.max(mu, m.under); mr = Math.max(mr, m.underRaw); });
-          var t = [rk(mo, mu), 2 * mo + mu, mo, mr, Math.abs(k)], worse = false;
+          var mo = 0, mu = 0;
+          us.forEach(function (u) { var m = Fit.judgeAtKey(s, u, k); mo = Math.max(mo, m.over); mu = Math.max(mu, m.under); });
+          var t = [rk(mo, mu), 2 * mo + mu, mo, Math.abs(k)], worse = false;
           for (var i = 0; i < t.length; i++) { if (t[i] !== mine[i]) { worse = t[i] < mine[i]; break; } }
           assert.ok(!worse, s.tj + ' 키 ' + k + ' 가 더 좋음');
         }
@@ -186,9 +184,9 @@ module.exports = function (test, assert) {
     // 여 55–74 가 남성 곡(최고 69 → 최저를 50 으로 어림)을 부를 때
     var m69 = { high: 69, gender: 'm' };
     var r5 = Fit.judgeAtKey(m69, B, 5), r3 = Fit.judgeAtKey(m69, B, 3), r0 = Fit.judgeAtKey(m69, B, 0);
-    assert.deepStrictEqual([r5.status, r5.octave, r5.under, r5.underRaw], ['shift', 0, 0, 0]);
-    assert.deepStrictEqual([r3.status, r3.octave, r3.under, r3.underRaw], ['shift', 0, 0, 2]); // 2반음까지는 봐준다
-    assert.deepStrictEqual([r0.status, r0.octave, r0.under, r0.underRaw], ['challenge', 0, 3, 5]);
+    assert.deepStrictEqual([r5.status, r5.octave, r5.under], ['shift', 0, 0]);
+    assert.deepStrictEqual([r3.status, r3.octave, r3.under], ['shift', 0, 2]); // 2반음까지는 봐준다
+    assert.deepStrictEqual([r0.status, r0.octave, r0.under], ['challenge', 0, 5]);
     assert.strictEqual(Fit.judgeAtKey({ high: 70, gender: 'm' }, A, 0).lowGuess, false); // 같은 성별은 어림하지 않는다
     assert.strictEqual(Fit.judgeAtKey({ high: 76 }, A, 0).octave, -1); // 성별 모름 + 키로도 못 푸는 넘침 → −12 도 시도
     assert.strictEqual(Fit.judgeAtKey({ high: 70 }, A, 0).octave, 0); // 키를 낮추면 풀리니 옥타브는 그대로
@@ -198,6 +196,7 @@ module.exports = function (test, assert) {
 
   test('memberText: 문구 6가지', function () {
     assert.strictEqual(Fit.memberText({ status: 'ok', octave: 0, over: 0, under: 0 }), '잘 맞아요');
+    assert.strictEqual(Fit.memberText({ status: 'shift', octave: 0, over: 0, under: 2 }), '잘 맞아요');
     assert.strictEqual(Fit.memberText({ status: 'shift', octave: -1, over: 0, under: 0 }), '한 옥타브 낮춰 부르면 맞아요');
     assert.strictEqual(Fit.memberText({ status: 'shift', octave: 1, over: 0, under: 0 }), '한 옥타브 높여 부르면 맞아요');
     assert.strictEqual(Fit.memberText({ status: 'challenge', octave: 0, over: 2, under: 0 }), '최고음이 반음 2개 높아요');

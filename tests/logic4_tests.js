@@ -8,7 +8,7 @@ module.exports = function (test, assert) {
     { low: 40, high: 62, voice: 'm' }, { low: 43, high: 67, voice: 'm' }, { low: 45, high: 71, voice: 'm' },
     { low: 52, high: 69, voice: 'f' }, { low: 55, high: 74, voice: 'f' }, { low: 57, high: 77, voice: 'f' }
   ];
-  function rk(o, n) { return (o === 0 && n === 0) ? 0 : (o <= 2 && n <= 3) ? 1 : 2; }
+  function rk(o, n) { return (o === 0 && n <= 2) ? 0 : (o <= 2 && 2 * o + n <= 10) ? 1 : 2; }
   // 모든 (옥타브, 키) 조합 중 가장 좋은 등급
   function bestRank(s, u) {
     var best = 2;
@@ -36,16 +36,15 @@ module.exports = function (test, assert) {
     assert.ok(n > 200);
   });
 
-  test('판정: 넘침 0 · 모자람 5 보다 넘침 2 · 모자람 3 을 고른다', function () {
+  test('판정: 높은 음을 넘기는 것보다 낮은 음이 모자라는 쪽을 고른다', function () {
     // 0옥 솔 ~ 2옥 라# 인 곡을 0옥 미 ~ 2옥 레 로 부르기: 폭이 5반음 넓다
     var r = Fit.judge({ low: 43, high: 70, gender: 'm' }, { low: 40, high: 62, voice: 'm' });
     assert.strictEqual(r.status, 'challenge');
-    assert.strictEqual(r.over, 2);
-    assert.strictEqual(r.under, 3);
-    assert.strictEqual(r.octave, 0);
-    assert.strictEqual(r.key, -6);
-    // 폭이 6반음 넓으면 어떤 조합도 도전이 못 된다 → 넘침부터 줄인다
-    var h = Fit.judge({ low: 43, high: 71, gender: 'm' }, { low: 40, high: 62, voice: 'm' });
+    // −6키(넘침 2 · 모자람 3, 벗어난 양 7)보다 한 옥타브 내려 +4키(넘침 0 · 모자람 5)가 덜 벗어난다
+    assert.deepStrictEqual([r.over, r.under, r.octave, r.key], [0, 5, -1, 4]);
+    // 폭이 10반음 넓으면 도전, 11반음 넓으면 어떤 조합도 도전이 못 된다
+    assert.strictEqual(Fit.judge({ low: 40, high: 72, gender: 'm' }, { low: 40, high: 62, voice: 'm' }).status, 'challenge');
+    var h = Fit.judge({ low: 40, high: 73, gender: 'm' }, { low: 40, high: 62, voice: 'm' });
     assert.strictEqual(h.status, 'hard');
   });
 
