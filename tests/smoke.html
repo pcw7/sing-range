@@ -13,8 +13,57 @@ var CASES = [
     party: [{ id: 'a', name: '가', low: 40, high: 64, voice: 'm' }, { id: 'b', name: '나', low: 52, high: 70, voice: 'f' }] },
   { name: '음역 없음(첫 방문)', fx: '0', range: null }
 ];
+// 넓은 화면(1200×760): 세 칸 · 창이 뜨지 않음 · 화살표 · 담기가 양쪽에서 같음 · 좁히면 휴대폰 모양으로
+function wide() {
+  ['range', 'party', 'who', 'favs', 'queue', 'keys', 'tip', 'fx'].forEach(function (k) { localStorage.removeItem('karaoke.' + k + '.v1'); });
+  localStorage.setItem('karaoke.fx.v1', '0'); localStorage.setItem('karaoke.range.v1', JSON.stringify(CASES[0].range));
+  var f = document.createElement('iframe');
+  f.style.cssText = 'width:1200px;height:760px;border:0;display:block';
+  f.onload = function () {
+    var d = f.contentDocument, w = f.contentWindow, errs = [];
+    w.addEventListener('error', function (e) { errs.push(e.message); });
+    function q(s) { return Array.prototype.slice.call(d.querySelectorAll(s)); }
+    function need(ok, why) { if (!ok) throw new Error('넓은 화면: ' + why); }
+    function name() { return (d.querySelector('#side h2') || {}).textContent; }
+    function key(k) { (d.activeElement || d.body).dispatchEvent(new w.KeyboardEvent('keydown', { key: k, bubbles: true, cancelable: true })); }
+    // 폭이 바뀐 것은 다음 화면을 그릴 때 알려진다. 가상 시간은 그보다 빨리 흐르므로, 파일을 받아 오며(그동안 가상 시간이 멈춘다) 올 때까지 기다린다
+    function until(ok, then, n) {
+      n = n || 0;
+      if (ok() || n > 200) { try { then(); } catch (e) { errs.push(e.message); finish(); } return; }
+      fetch('smoke.html?' + n).then(function (r) { return r.text(); }).then(function () { setTimeout(function () { until(ok, then, n + 1); }, 5); });
+    }
+    until(name, function () {
+      need(d.getElementById('side').offsetWidth > 300, '오른쪽 칸이 없음');
+      need(name() === d.querySelector('.hero-t').textContent, '처음에는 무대의 곡이어야 함');
+      d.querySelector('.hero-next').click(); need(name() === d.querySelector('.hero-t').textContent, '무대를 넘겨도 따라오지 않음');
+      var cards = q('.card'), titles = cards.map(function (c) { return w.KARAOKE_DATA.songs.filter(function (s) { return String(s.tj) === c.getAttribute('data-tj'); })[0].title; });
+      cards[1].click();
+      need(!d.querySelector('.sheet') && name() === titles[1] && cards[1].classList.contains('sel'), '눌러도 오른쪽 칸이 바뀌지 않음');
+      var now = name(); d.querySelector('.hero-next').click(); need(name() === now, '곡을 고른 뒤에는 무대를 따라가지 않아야 함');
+      key('ArrowDown'); need(name() === titles[2] && q('.card.sel').length >= 1, '아래 화살표');
+      key('ArrowUp'); key('ArrowUp'); key('ArrowUp'); need(name() === titles[0], '위 화살표는 첫 줄에서 멈춤');
+      cards[0].querySelector('.addq').click(); need(/담았어요/.test(d.querySelector('#side .qadd').textContent), '목록에서 담은 것을 상세가 모름');
+      d.querySelector('#side .qadd').click(); need(cards[0].querySelector('.addq').textContent === '＋', '상세에서 뺀 것을 목록이 모름');
+      var tabs = q('#tabs button'); tabs[1].click(); need(name() === titles[0], '탭을 바꿔도 고른 곡이 남아야 함');
+      need(d.documentElement.scrollWidth <= d.documentElement.clientWidth, '가로 넘침');
+      d.getElementById('rangeBtn').click(); need(d.querySelector('.sheet'), '음역 창'); d.querySelector('.sheet .close').click();
+      f.style.width = '420px';
+      until(function () { return !d.getElementById('side').firstChild; }, function () {
+        need(!d.getElementById('side').firstChild, '좁혀도 오른쪽 칸이 남음');
+        q('.card')[0].click(); need(d.querySelector('.sheet.song'), '좁힌 뒤 창이 열리지 않음');
+        f.style.width = '1100px';
+        until(function () { return d.getElementById('side').firstChild; }, function () {
+          need(d.getElementById('side').firstChild && !d.querySelector('.sheet'), '다시 넓혀도 세 칸이 되지 않음');
+          finish();
+        });
+      });
+    });
+    function finish() { errs.forEach(function (e) { log('ERR ' + e); }); if (!errs.length) log('[넓은 화면] 세 칸 · 화살표 · 담기 · 좁히기'); document.body.removeChild(f); log('done'); }
+  };
+  f.src = '../site/index.html'; document.body.appendChild(f);
+}
 function run(i) {
-  if (i >= CASES.length) { log('done'); return; }
+  if (i >= CASES.length) { wide(); return; }
   var c = CASES[i];
   ['range', 'party', 'who', 'favs', 'queue', 'keys', 'tip', 'fx'].forEach(function (k) { localStorage.removeItem('karaoke.' + k + '.v1'); });
   localStorage.setItem('karaoke.fx.v1', c.fx);
