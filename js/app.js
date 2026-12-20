@@ -19,7 +19,8 @@
     ['남 · 낮은 편', 40, 62, 'm'], ['남 · 보통', 43, 67, 'm'], ['남 · 높은 편', 45, 71, 'm'],
     ['여 · 낮은 편', 52, 69, 'f'], ['여 · 보통', 55, 74, 'f'], ['여 · 높은 편', 57, 77, 'f']
   ];
-  var STATUS_NAME = { ok: '원키', shift: '키 조절', challenge: '도전' };
+  // 추천의 세 묶음 이름. 뜻이 이름만으로 통하게 적는다(코드 · 문서의 원키 · 키 조절 · 도전과 같은 것)
+  var STATUS_NAME = { ok: '원키로 맞음', shift: '키 바꾸면 맞음', challenge: '살짝 벗어남' };
 
   // ---------- 저장 ----------
   function load(key) { try { return JSON.parse(localStorage.getItem(key)); } catch (e) { return null; } }
@@ -161,11 +162,21 @@
       r && r.status !== 'unknown' ? h('span', { class: 'sub ' + r.status, text: fitWord(r) }) : null
     ]);
   }
-  function fitWord(r) {
-    var n = Math.abs(r.key), way = r.octave < 0 ? '한 옥타브 낮' : r.octave > 0 ? '한 옥타브 높' : '', dare = r.status === 'challenge';
-    if (r.status === 'hard') return '어려워요';
-    if (!n) return way ? way + (dare ? (r.octave < 0 ? '춰 도전' : '여 도전') : r.octave < 0 ? '추면 돼요' : '이면 돼요') : dare ? '원키로 도전' : '원키로 돼요';
-    return (way ? way + (r.octave < 0 ? '추고 ' : '이고 ') : '') + n + '키 ' + (r.key < 0 ? (dare ? '낮춰 도전' : '낮추면 돼요') : dare ? '높여 도전' : '높이면 돼요');
+  // 어떻게 부르면 되는지 한 줄: '3키 낮추면 맞아요' · '6키 낮춰도 고음이 살짝 높아요' · '3키 낮추면 저음이 낮아요'
+  // near: 곡 상세의 단추 — 벗어나는 곡도 '3키 낮추면 가장 가까워요' 로 적는다(어디가 벗어나는지는 누르면 설명이 나온다)
+  function fitWord(r, near) {
+    var off = r.status === 'challenge', n = Math.abs(r.key);
+    if (r.status === 'hard') return '많이 벗어나요';
+    var end = !off ? '맞아요' : near ? '가장 가까워요' : offWord(r);
+    if (near) off = false;
+    // 그렇게 옮기는 것이 도움이 되는데도 모자라면 '낮춰도 · 높여도', 옮긴 탓에 벗어나면 '낮추면 · 높이면'
+    var turn = function (d) { var tho = off && (r.group || (d < 0 ? r.over : r.under) > 0); return (d < 0 ? (tho ? '낮춰도 ' : '낮추면 ') : tho ? '높여도 ' : '높이면 ') + end; };
+    if (n) return (r.octave ? '한 옥타브 ' + (r.octave < 0 ? '낮추고 ' : '높이고 ') : '') + n + '키 ' + turn(r.key);
+    return r.octave ? '한 옥타브 ' + turn(r.octave) : off ? '원키로는 ' + end : '원키로 맞아요';
+  }
+  function offWord(r) {
+    if (r.group) return '살짝 벗어나는 사람이 있어요';
+    return r.over && r.under ? '음이\u00a0살짝\u00a0벗어나요' : r.over ? '고음이\u00a0살짝\u00a0높아요' : '저음이\u00a0낮아요';   // 띄어 쓴 자리에서 줄이 갈리지 않게
   }
   // 가수 · 최저음(최고음은 줄 오른쪽에 크게 있다). all: 추천 무대 — 음역을 모두 적는다
   // 한 줄에 다 들어가지 않으면 음이 다음 줄로 내려간다(음 이름은 자르지 않는다)
@@ -297,6 +308,9 @@
     var hero = h('div');
     v.appendChild(hero);
     v.appendChild(groupTrack(groups));
+    var whose = groupMode() ? '모두의' : '내';
+    v.appendChild(h('p', { class: 'gwhy', text: { ok: '키를 바꾸지 않아도 ' + whose + ' 음역에 들어와요.', shift: '노래방 기계에서 키를 바꾸면 ' + whose + ' 음역에 들어와요.',
+      challenge: '가장 잘 맞는 키로도 높거나 낮은 음이 조금 벗어나요.' }[state.group] }));
     var byPop = state.sort === 'pop', sortName = byPop ? '인기순' : '잘 맞는 순';
     var sortBtn = h('button', { class: 'gend', type: 'button', 'aria-label': '정렬: ' + sortName + '. 누르면 ' + (byPop ? '잘 맞는 순' : '인기순'),
       onclick: function () { state.sort = byPop ? 'fit' : 'pop'; render({ keepHero: true }); } }, [sortName, icon('M8 19V5M4.5 8.5 8 5l3.5 3.5M16 5v14M12.5 15.5 16 19l3.5-3.5', 15)]);
@@ -322,12 +336,12 @@
     v.appendChild(h('div', { class: 'note', text: '음역 자료가 있는 곡 ' + withHigh.length + '곡 / 전체 ' + SONGS.length + '곡' }));
     if (SHOW_NO) v.appendChild(h('div', { class: 'note', style: 'padding-top:0', text: '곡마다 있는 숫자는 TJ미디어 노래방 기계에 누르는 곡 번호예요.' }));
   }
-  // 원키 · 키 조절 · 도전: 한 줄 전환 단추. 고른 자리의 바탕이 미끄러져 옮겨 간다
+  // 원키로 맞음 · 키 바꾸면 맞음 · 살짝 벗어남: 한 줄 전환 단추. 고른 자리의 바탕이 미끄러져 옮겨 간다
   var lastGroup = null;
   function groupTrack(groups) {
     var at = GROUP_ORDER.indexOf(state.group), from = lastGroup == null ? at : lastGroup;
     var thumb = h('i', { class: 'thumb', style: 'transform:translateX(' + at * 100 + '%)' });
-    var row = h('div', { class: 'group-pick', role: 'group', 'aria-label': '어떤 곡을 볼까요' }, [thumb]);
+    var row = h('div', { class: 'group-pick fits', role: 'group', 'aria-label': '어떤 곡을 볼까요' }, [thumb]);
     GROUP_ORDER.forEach(function (k, i) {
       var n = groups[k].length, small = h('small', { text: String(n) }), prev = shownCounts[k];
       if (prev !== n) { shownCounts[k] = n; FX.countUp(small, prev == null ? 0 : prev, n, { ms: 400 }); }
@@ -349,11 +363,8 @@
     return deck;
   }
   function heroWhy(r) {
-    var all = r.group ? '모두 ' : '', n = Math.abs(r.key);
-    var oct = r.octave < 0 ? '한 옥타브 낮춰 ' : r.octave > 0 ? '한 옥타브 높여 ' : '';
-    if (r.status === 'challenge') return all + oct + (n ? n + '키 ' + (r.key < 0 ? '낮춰 ' : '높여 ') : '원키로 ') + '도전해 볼 만해요';
-    if (n) return all + oct + n + '키 ' + (r.key < 0 ? '낮추면' : '높이면') + ' 맞아요';
-    return oct ? all + oct + '부르면 맞아요' : all + '원키로 바로 부를 수 있어요';
+    var all = r.group && r.status !== 'challenge' ? '모두 ' : '';
+    return all + (r.status === 'ok' && !r.octave ? '원키로 바로 부를 수 있어요' : fitWord(r));
   }
   function heroStage(d) {
     var song = null, art = h('div', { class: 'hero-art' });
@@ -632,7 +643,7 @@
     var oct = function (o) { return o ? '한 옥타브 ' + (o < 0 ? '아래' : '위') + '로' : ''; };
     var k = myKey(song), r = k == null ? judgeOf(song) : null;
     if (k != null) return { tone: 'mine', top: '내 키', main: keyName(k), sub: oct(myKeyOctave(song, k)) };
-    if (r && r.status !== 'unknown') return { tone: r.status, top: r.status === 'hard' ? '' : r.status === 'challenge' ? '도전' : '권하는 키', main: r.status === 'hard' ? '어려움' : keyName(r.key), sub: oct(r.octave) };
+    if (r && r.status !== 'unknown') return { tone: r.status, top: r.status === 'hard' ? '' : '권하는 키', main: r.status === 'hard' ? '어려움' : keyName(r.key), sub: [oct(r.octave), r.status === 'challenge' ? offWord(r) : ''].filter(Boolean).join(' · ') };
     return canMyKey() ? { tone: 'none', top: '', main: '내 키 정하기', sub: '' } : null;
   }
   function canMyKey() { return !!K && !groupMode(); }
@@ -982,7 +993,7 @@
       if (sug) {
         var on = atBase();
         sug.classList.toggle('on', on); sug.setAttribute('aria-pressed', String(on));
-        sug.textContent = (on ? '✓ ' : '') + heroWhy(r0);
+        sug.textContent = (on ? '✓ ' : '') + (grp && r0.status !== 'challenge' ? '모두 ' : '') + fitWord(r0, true);
       }
       show(back, key || oct);
       show(mineb, k != null && k !== key); if (mineb && k != null) mineb.textContent = '내 키 ' + keyName(k);

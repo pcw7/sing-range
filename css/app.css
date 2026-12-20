@@ -80,6 +80,8 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .group-pick .thumb { position: absolute; left: 3px; top: 3px; bottom: 3px; width: calc((100% - 6px) / 3); border-radius: 10px; background: var(--on); }
 .group-pick button { position: relative; flex: 1; display: flex; align-items: center; justify-content: center; gap: 5px; padding: 0; border: 0; background: none; color: var(--dim); font-size: var(--f3); white-space: nowrap; }
 .group-pick button.on { color: var(--text); font-weight: 700; } .group-pick.two button.on { border-radius: 10px; background: var(--on); }
+.group-pick.fits { height: 52px; } .fits button { flex-direction: column; gap: 0; line-height: 1.3; letter-spacing: -.03em; }
+.gwhy { margin: 8px 4px 0; color: var(--dim); font-size: var(--f2); letter-spacing: -.02em; }
 .group-pick small { font-size: var(--f2); font-variant-numeric: tabular-nums; }
 /* 장르 글자 줄 + 오른쪽 끝 단추 */
 .gbar { display: flex; align-items: center; margin-bottom: 2px; }

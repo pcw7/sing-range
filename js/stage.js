@@ -494,7 +494,7 @@
     var strip = h('canvas', 'stg-strip');
     strip.setAttribute('aria-hidden', 'true');
     var bins = h('div', 'stg-bins');
-    var defs = [['ok', '원키', 'ok'], ['shift', '키 조절', 'shift'], ['challenge', '도전', 'challenge']];
+    var defs = [['ok', '원키로 맞음', 'ok'], ['shift', '키 바꾸면 맞음', 'shift'], ['challenge', '살짝 벗어남', 'challenge']];
     var res = S.res = { strip: strip, low: low, high: high, t: 0, p: S.fx ? 0 : 1, bins: [], done: !S.fx, fromOpen: fromOpen, T: 0 };
     defs.forEach(function (d) {
       var cell = h('div', 'stg-bin ' + d[2]);
@@ -502,7 +502,7 @@
       cv.setAttribute('aria-hidden', 'true');
       var lab = h('div', 'stg-binlab');
       var total = (groups[d[0]] || []).length;
-      var nameEl = h('span', '', d[1] + ' '), numEl = h('b', '', String(S.fx ? 0 : total));
+      var nameEl = h('span', '', d[1]), numEl = h('b', '', String(S.fx ? 0 : total));
       lab.appendChild(nameEl); lab.appendChild(numEl); lab.appendChild(document.createTextNode('곡'));
       cell.appendChild(cv); cell.appendChild(lab);
       bins.appendChild(cell);
