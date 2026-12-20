@@ -157,11 +157,12 @@
   function keyCell(song) {
     var r = judgeOf(song);
     return h('div', { class: 'key' }, [
-      song.high == null ? h('b', { class: 'none', text: '아직 몰라요' }) : h('b', { style: 'color:' + FX.pitchTint(song.high) }, [h('small', { text: '최고 ' }), Notes.koShort(song.high)]),
+      song.high == null ? h('b', { class: 'none', text: '아직 몰라요' }) : h('b', { style: 'color:' + FX.pitchTint(song.high) }, [h('small', { text: topName(song) + ' ' }), Notes.koShort(song.high)]),
       myKeyLine(song),
-      r && r.status !== 'unknown' ? h('span', { class: 'sub ' + r.status, text: fitWord(r) }) : null
+      !r ? null : r.status !== 'unknown' ? h('span', { class: 'sub ' + r.status, text: fitWord(r) }) : song.falsetto ? h('span', { class: 'sub', text: '진성은 아직 몰라요' }) : null
     ]);
   }
+  function topName(song) { return song.falsetto ? '가성' : '최고'; }   // 가성: 적힌 최고음이 가성뿐인 곡
   // 어떻게 부르면 되는지 한 줄: '3키 낮추면 맞아요' · '6키 낮춰도 고음이 살짝 높아요' · '3키 낮추면 저음이 낮아요'
   // near: 곡 상세의 단추 — 벗어나는 곡도 '3키 낮추면 가장 가까워요' 로 적는다(어디가 벗어나는지는 누르면 설명이 나온다)
   function fitWord(r, near) {
@@ -182,7 +183,7 @@
   // 한 줄에 다 들어가지 않으면 음이 다음 줄로 내려간다(음 이름은 자르지 않는다)
   function subLine(song, all) {
     var t = null;
-    if (all && song.high != null) t = h('span', { class: 'rng' }, [song.low != null ? Notes.koShort(song.low) + ' ~ ' : '최고 ', h('b', { style: 'color:' + FX.pitchTint(song.high), text: Notes.koShort(song.high) })]);
+    if (all && song.high != null) t = h('span', { class: 'rng' }, [song.low != null ? Notes.koShort(song.low) + ' ~ ' + (song.falsetto ? '가성 ' : '') : topName(song) + ' ', h('b', { style: 'color:' + FX.pitchTint(song.high), text: Notes.koShort(song.high) })]);
     else if (song.low != null) t = h('span', { class: 'rng', text: '최저 ' + Notes.koShort(song.low) });
     return h('div', { class: 'subw' }, [h('div', { class: 'subl' }, [h('span', { class: 'artist', text: song.artist }), t])]);
   }
@@ -333,7 +334,7 @@
       appendList(area, toItems(moved));
     }
     v.appendChild(area);
-    v.appendChild(h('div', { class: 'note', text: '음역 자료가 있는 곡 ' + withHigh.length + '곡 / 전체 ' + SONGS.length + '곡' }));
+    v.appendChild(h('div', { class: 'note', text: '음역 자료가 있는 곡 ' + withHigh.length + '곡 / 전체 ' + SONGS.length + '곡. 이 가운데 가성 최고음만 아는 ' + withHigh.filter(function (s) { return s.falsetto; }).length + '곡은 원키로 맞을 때만 추천해요.' }));
     if (SHOW_NO) v.appendChild(h('div', { class: 'note', style: 'padding-top:0', text: '곡마다 있는 숫자는 TJ미디어 노래방 기계에 누르는 곡 번호예요.' }));
   }
   // 원키로 맞음 · 키 바꾸면 맞음 · 살짝 벗어남: 한 줄 전환 단추. 고른 자리의 바탕이 미끄러져 옮겨 간다
@@ -552,7 +553,7 @@
       spiralHandle = window.Spiral.mount(box, {
         songs: SONGS,
         pitchOf: function (s) {
-          if (s.high == null) return null;
+          if (s.high == null || s.falsetto) return null;   // 진성 최고음을 아는 곡만 놓는다
           return range ? s.high + 12 * Fit.judge(s, range).octave : s.high;
         },
         range: range ? { low: range.low, high: range.high } : null,
@@ -943,7 +944,7 @@
     var mineb = turn ? h('button', { class: 'btn kmine', type: 'button', onclick: function () { var k = myKey(song); if (k != null) setKey(k, myKeyOctave(song, k)); } }) : null;
     var keep = turn ? rememberButton(song, function () { return key; }) : null;
     var say = h('p', { class: 'ksay' }), mem = h('div');
-    var tiles = h('div', { class: 'ntiles' }, [tile('최고음', 'high'), tile('최저음', 'low')]);
+    var tiles = h('div', { class: 'ntiles' }, [tile(song.falsetto ? '가성 최고음' : '최고음', 'high'), tile('최저음', 'low')]);
 
     function tile(name, which) {
       var m = song[which], val = h('b'), sub = h('small');
@@ -979,7 +980,7 @@
       var st = !j ? '' : !good ? j.status : key === 0 ? 'ok' : 'shift';
       // 원키가 맞지 않는 것은 흰 글자로 둔다(주황 · 회색은 바꿔 본 키가 맞지 않을 때)
       var color = key === 0 && !good ? '#f2f2f5' : { ok: '#3ddc97', shift: '#ffc857', challenge: '#ff8c42', hard: '#8a8d9b' }[st] || '#f2f2f5';
-      tw.place(sh, !!j && !good);
+      tw.place(sh, !!j && !good && st !== 'unknown');
       big.textContent = keyName(key);
       led.textContent = ''; led.style.color = color;
       if (key === 0) led.appendChild(h('b', { class: 'word', text: '원키' }));
@@ -1001,7 +1002,8 @@
       Array.prototype.forEach.call(tiles.childNodes, function (t) { t.look(sh); });
       say.className = 'ksay ' + st;
       if (!range) say.textContent = '내 음역을 정하면 이 곡이 맞는지 알려 드려요.';
-      else if (!fits) say.textContent = '이 곡은 음역 자료가 없어 맞는지 알 수 없어요.' + (turn ? ' 부르는 키만 기억해 둘 수 있어요.' : '');
+      else if (!fits) say.textContent = (song.falsetto ? '가성 최고음만 알려져 있어, 진성으로 맞는지는 알 수 없어요.' : '이 곡은 음역 자료가 없어 맞는지 알 수 없어요.') + (turn ? ' 부르는 키만 기억해 둘 수 있어요.' : '');
+      else if (st === 'unknown') say.textContent = '이 키로는 맞는지 알 수 없어요. 가성 최고음만 알려져 있어요.';
       else if (grp) say.textContent = good && atBase() ? groupExplain(r0) : good ? '모두에게 맞아요' : '맞지 않는 사람이 있어요';
       else if (atBase() || (!key && !oct && !hint)) say.textContent = Fit.explain(r0, song, range);
       else if (j.better && !good && !j.over && !j.under) say.textContent = '이 높이로는 ' + (j.better > 0 ? '낮은' : '높은') + ' 편이에요';
@@ -1042,7 +1044,7 @@
     }
     found.push(out('https://www.youtube.com/user/ziller/search?query=' + encodeURIComponent(String(song.tj)), 'TJ 노래방 영상 찾기'));
     var facts = h('p', { class: 'facts' });
-    [['원곡 최고음', noteText(song.high)], ['원곡 최저음', noteText(song.low)], ['원곡 평균음', noteText(song.avg)],
+    [['원곡 최고음', noteText(song.high) + (song.falsetto ? ' (가성 — 진성 최고음은 자료가 없어요)' : '')], ['원곡 최저음', noteText(song.low)], ['원곡 평균음', noteText(song.avg)],
       ['자료 상태', (song.verified ? '검증됨' : '미검증') + (song.source ? ' · 출처: ' + song.source : '') + (song.memo ? ' · ' + song.memo : '')]]
       .forEach(function (f) { facts.appendChild(h('span', null, [h('b', { text: f[0] }), f[1]])); });
 

@@ -5,7 +5,7 @@
   function create(songs, voice) {
     return {
       voice: voice,
-      cands: (songs || []).filter(function (s) { return s.gender === voice && s.high != null; }),
+      cands: (songs || []).filter(function (s) { return s.gender === voice && s.high != null && !s.falsetto; }),
       lo: voice === 'm' ? 55 : 60,
       hi: voice === 'm' ? 77 : 84,
       asked: {},

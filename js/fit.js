@@ -22,6 +22,8 @@
   // 한 옥타브를 통째로 옮길지, 키를 올리고 내릴지를 가리려면 낮은 쪽이 어디쯤인지 알아야 하기 때문이다.
   // 폭: 남성 곡 19반음(한 옥타브 반) · 여성 곡 17반음.
   var GUESS_SPAN = { m: 19, f: 17 };
+  // 가성 최고음은 진성 최고음보다 이만큼 높다고 본다(둘 다 아는 58곡의 중앙값 5반음). 가성만 아는 곡의 최저음을 어림할 때만 쓴다.
+  var FALSETTO_GAP = 5;
   // 판정에 쓸 최저음: 자료가 있으면 그 값, 없는데 곡과 부르는 사람의 성별이 다르면 어림한 값, 그 밖에는 null(최고음만 본다).
   // 어림한 폭은 부르는 사람의 음역 폭보다 넓게 잡지 않는다 — 어림만으로 '안 맞는다'고 하지 않기 위해서다.
   // (음역이 좁은 사람에게 다른 성별의 곡이 모두 '도전'이 되는 것을 막고, 최고음만 보는 같은 성별의 곡과 기준을 맞춘다.)
@@ -29,12 +31,13 @@
     if (song.low != null) return song.low;
     var g = song.gender;
     if ((g !== 'm' && g !== 'f') || g === user.voice) return null;
-    return song.high - Math.min(GUESS_SPAN[g], Math.max(0, user.high - user.low));
+    return song.high - (song.falsetto ? FALSETTO_GAP : 0) - Math.min(GUESS_SPAN[g], Math.max(0, user.high - user.low));
   }
 
   function judge(song, user) {
     var res = { status: 'unknown', key: 0, octave: 0, over: 0, under: 0, headroom: 0, highOnly: false, lowGuess: false, avgPos: null };
     if (song.high == null) return res;
+    if (song.falsetto) return judgeAtKey(song, user, 0);
     var o, k, over, under, low = lowFor(song, user);
     res.highOnly = song.low == null;
     res.lowGuess = song.low == null && low != null;
@@ -82,6 +85,8 @@
 
   // ---- 모둠 판정: 키는 모두 같고 옥타브는 사람마다 따로 ----
   // 키를 key 로 고정했을 때 그 사람에게 가장 좋은 옥타브
+  // 적힌 최고음이 가성인 곡(song.falsetto)은 진성 최고음을 모른다. 그 가성 음까지 원키로 들어오면(한 옥타브 바꿔 불러도 된다) 나머지도 들어오므로 맞음이고,
+  // 그 밖에는 알 수 없다(unknown) — 몇 키를 낮추면 되는지도 말하지 않는다(설계서 6절 3-나).
   function judgeAtKey(song, user, key) {
     var res = { status: 'unknown', key: key, octave: 0, over: 0, under: 0, headroom: 0, highOnly: false, lowGuess: false, avgPos: null };
     if (song.high == null) return res;
@@ -111,6 +116,7 @@
     res.octave = o / 12; res.over = over; res.under = under;
     res.headroom = user.high - (song.high + o + key);
     if (song.avg != null && user.high > user.low) res.avgPos = (song.avg + o + key - user.low) / (user.high - user.low);
+    if (song.falsetto && (rankOf(over, under) !== 0 || (o !== 0 && low == null))) { res.status = 'unknown'; res.octave = 0; }
     return res;
   }
 
@@ -142,6 +148,7 @@
       res.members = (users || []).map(function (u) { return judgeAtKey(song, u, 0); });
       return res;
     }
+    if (song.falsetto) return judgeGroupAtKey(song, users, 0);
     // 최저음을 알거나 어림해 쓰는 사람이 있으면 키를 올리는 쪽도 본다. 모두 최고음만 볼 때는 낮추기만 한다.
     var hi = users.some(function (u) { return lowFor(song, u) != null; }) ? 6 : 0, best = null;
     for (var k = -6; k <= hi; k++) {
@@ -159,7 +166,9 @@
       res.members = (users || []).map(function (u) { return judgeAtKey(song, u, key); });
       return res;
     }
-    return fillGroup(res, groupAt(song, users, key));
+    fillGroup(res, groupAt(song, users, key));
+    if (song.falsetto && res.members.some(function (m) { return m.status === 'unknown'; })) { res.status = 'unknown'; res.octave = 0; res.mixedOctave = false; }
+    return res;
   }
 
   // 한 사람에게 어떤지 짧은 한 줄
@@ -186,7 +195,7 @@
   }
 
   function explain(r, song, user) {
-    if (r.status === 'unknown') return '이 곡은 음역 자료가 없어서 맞는지 알 수 없어요.';
+    if (r.status === 'unknown') return song && song.falsetto ? '가성으로 내는 최고음만 알려져 있어, 진성으로 맞는지는 알 수 없어요.' : '이 곡은 음역 자료가 없어서 맞는지 알 수 없어요.';
     var oct = r.octave < 0 ? '원곡보다 한 옥타브 낮춰' : r.octave > 0 ? '원곡보다 한 옥타브 높여' : '';
     var key = r.key < 0 ? '키를 ' + (-r.key) + '개 낮추' : r.key > 0 ? '키를 ' + r.key + '개 올리' : '';
     var userHigh = Notes.ko(user.high);
@@ -214,6 +223,7 @@
       if (r.status === 'challenge') s += r.under > 3 ? ' 낮은 소절만 한 옥타브 올려 부르면 도전해 볼 만해요.' : ' 도전해 볼 만해요.';
     }
     if (r.under > 0 && (r.status === 'ok' || r.status === 'shift')) s += ' 최저음은 반음 ' + r.under + (r.lowGuess ? '개쯤' : '개') + ' 낮지만 부를 만해요.';
+    if (song && song.falsetto) s += ' 가장 높은 음은 가성이에요.';
     if (r.lowGuess) s += ' 최저음 자료가 없어 흔한 음역 폭으로 어림했어요.';
     else if (r.highOnly) s += ' 최저음 자료가 없어 최고음만으로 판단했어요.';
     return s;
