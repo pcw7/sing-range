@@ -37,7 +37,10 @@
   var Q = (window.Remote && window.Remote._queue) || null;
   var queue = Q ? Q.normalize(load(KEY_QUEUE)) : [];
   function inQueue(tj) { for (var i = 0; i < queue.length; i++) if (queue[i].tj === tj) return true; return false; }
-  function setQueue(q) { queue = q; save(KEY_QUEUE, queue); updateMineTab(); }
+  function setQueue(q) {
+    queue = q; save(KEY_QUEUE, queue); updateMineTab();
+    Array.prototype.forEach.call(document.querySelectorAll('.qadd'), function (b) { if (b.look) b.look(); });   // 열려 있는 곡 상세의 담기 단추도 맞춘다
+  }
 
   // 곡마다 내가 고른 키. 혼자('나' 기준) 부를 때의 키라서 '모두' 기준에서는 쓰지 않는다
   var K = window.Keys || null;
@@ -236,7 +239,7 @@
     return h('div', { class: 'move ' + (move > 0 ? 'up' : 'down'), 'aria-label': Math.abs(move) + (move > 0 ? '계단 오름' : '계단 내림'), text: (move > 0 ? '▲' : '▼') + Math.abs(move) });
   }
   function card(song, rank, move) {
-    var c = h('div', { class: 'card', role: 'button', tabindex: '0' }, [
+    var c = h('div', { class: 'card', role: 'button', tabindex: '0', 'data-tj': String(song.tj) }, [
       rank != null ? h('div', { class: 'rank' }, [String(rank), moveTag(move)]) : null,
       window.Cover.make(song, 48),
       h('div', { class: 'info' }, [titleLine(song), subLine(song), numberRow(song)]),
@@ -373,6 +376,7 @@
       title.className = 'hero-t' + (song.title.length > 7 ? ' long' : '');
       sub.textContent = ''; sub.appendChild(subLine(song));
       add.setAttribute('data-add', String(song.tj)); paintAdd(add, song.tj);
+      if (wide() && sideAuto && sideSong !== song) showSide(song);
       if (dir == null || !FX.enabled() || !txt.animate) return;
       var ease = 'cubic-bezier(.2,.7,.2,1)', on = art.querySelector('.cv-on');
       if (dir) txt.animate([{ opacity: 0, transform: 'translateX(' + dir * 36 + 'px)' }, { opacity: 1, transform: 'none' }], { duration: 260, easing: ease });
@@ -670,7 +674,7 @@
     list.forEach(function (e, i) {
       var song = BY_TJ[e.tj];
       var rerender = function (q) { setQueue(q); render({ noIntro: true }); };
-      var c = h('div', { class: 'card qrow' + (e.done ? ' done' : '') }, [
+      var c = h('div', { class: 'card qrow' + (e.done ? ' done' : ''), 'data-tj': String(song.tj) }, [
         h('div', { class: 'rank', text: String(i + 1) }),
         window.Cover.make(song, 48),
         h('div', { class: 'info' }, [titleLine(song), subLine(song), numberRow(song)]),
@@ -721,6 +725,7 @@
       var on = b.getAttribute('data-tab') === state.tab;
       b.className = on ? 'on' : ''; b.setAttribute('aria-current', on ? 'page' : 'false');
     });
+    syncSide();
     playIntro();
     if (opts.slide && FX.enabled()) {
       var la = v.querySelector('.list-area');
@@ -812,6 +817,7 @@
   function keyName(k) { return k === 0 ? '원키' : (k > 0 ? '+' : '−') + Math.abs(k) + '키'; }
   // from: 누른 줄이나 무대(그 안의 표지가 커지며 열린다)
   function openDetail(song, from) {
+    if (wide()) { sideAuto = false; showSide(song, from); return; }
     var d = detailView(song), cv = from && from.querySelector ? from.querySelector('.cv') : null;
     var rect = cv && FX.enabled() ? cv.getBoundingClientRect() : null;
     openSheet(d.el, null, 'song');
@@ -822,7 +828,49 @@
     }
     d.enter(rect);
   }
-  // 곡 상세의 내용. 돌려주는 값: el, enter(표지의 자리) — 화면에 붙인 뒤 부른다
+  // ---------- 넓은 화면: 오른쪽 칸의 곡 상세 ----------
+  // 폭 960px 부터 메뉴 · 목록 · 상세가 나란히 있고, 곡을 누르면 창을 띄우는 대신 오른쪽 칸을 바꾼다(같은 detailView 를 쓴다)
+  var WIDE = window.matchMedia ? window.matchMedia('(min-width: 960px) and (min-height: 480px)') : null;
+  var sideSong = null, sideCache = null, sideAuto = true;    // sideAuto: 아직 곡을 고르지 않아 추천 무대의 곡을 따라간다
+  function wide() { return !!(WIDE && WIDE.matches); }
+  function markSide() { eachIn('.card', function (c) { c.classList.toggle('sel', wide() && !!sideSong && c.getAttribute('data-tj') === String(sideSong.tj)); }); }
+  function showSide(song, from) {
+    var box = document.getElementById('side');
+    sideSong = song; sideCache = judgeCache; detailKey = null;
+    box.textContent = ''; box.scrollTop = 0;
+    if (!song) box.appendChild(h('div', { class: 'side-none', text: '곡을 누르면 여기에 자세히 보여요.' }));
+    else {
+      var d = detailView(song), cv = from && from.querySelector ? from.querySelector('.cv') : null;
+      box.appendChild(d.el);
+      d.enter(cv && FX.enabled() ? cv.getBoundingClientRect() : null, true);
+    }
+    markSide();
+  }
+  // 화면을 다시 그린 뒤: 음역 · 일행이 바뀌었으면 오른쪽 칸도 새 기준으로
+  function syncSide() {
+    var box = document.getElementById('side');
+    if (!wide()) { if (box.firstChild) { box.textContent = ''; sideSong = null; detailKey = null; } return; }
+    if (!box.firstChild || (sideSong && sideCache !== judgeCache)) showSide(sideSong); else markSide();
+  }
+  // 위아래 화살표로 목록의 곡을 옮겨 다닌다
+  function sideKeys(e) {
+    var dir = e.key === 'ArrowDown' ? 1 : e.key === 'ArrowUp' ? -1 : 0, t = e.target;
+    if (!dir || !wide() || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey || document.getElementById('sheetRoot').firstChild) return;
+    if ((window.Remote && window.Remote.isOpen && window.Remote.isOpen()) || (window.Stage && window.Stage.isOpen && window.Stage.isOpen())) return;
+    if (t && t.closest && t.closest('.spr, #side, textarea, select')) return;
+    var cards = Array.prototype.slice.call(document.querySelectorAll('#view .card')), i = -1;
+    if (!cards.length) return;
+    // 같은 곡이 두 번 보일 수 있으니 초점이 있는 줄을 먼저 본다
+    var on = t && t.closest ? t.closest('#view .card') : null;
+    i = on ? cards.indexOf(on) : cards.map(function (c) { return c.classList.contains('sel'); }).indexOf(true);
+    var c = cards[i < 0 ? 0 : Math.max(0, Math.min(cards.length - 1, i + dir))];
+    e.preventDefault();
+    sideAuto = false; showSide(BY_TJ[c.getAttribute('data-tj')]);
+    if (c.getAttribute('tabindex') != null) c.focus({ preventScroll: true });
+    c.scrollIntoView({ block: 'nearest' });
+  }
+
+  // 곡 상세의 내용. 돌려주는 값: el, enter(표지의 자리, 내려오기) — 화면에 붙인 뒤 부른다
   // 판정할 수 있는 곡(음역을 정했고 자료가 있는 곡)은 권하는 키에서 시작하고, 그 밖에는 내 키만 고를 수 있다
   function detailView(song) {
     var r0 = judgeOf(song), grp = groupMode(), users = grp ? judgeUsers() : null;
@@ -922,7 +970,7 @@
         toggleQueue(song.tj); qlook();
         if (state.tab === 'fav' && state.mine === 'queue') render({ noIntro: true }); else syncAdd(song.tj);
       });
-      qlook();
+      qb.look = qlook; qlook();
       bar.appendChild(qb);
     }
     if (window.Remote && window.Remote.open) {
@@ -955,11 +1003,11 @@
       ]),
       bar
     ]);
-    return { el: box, enter: function (rect) {
-      if (!rect || song.high == null) { sync(); return; }
+    return { el: box, enter: function (rect, drop) {      // drop: 표지가 없어도 원곡 자리에서 권하는 키로 내려온다
+      if (song.high == null || !FX.enabled() || !(rect || drop)) { sync(); return; }
       wait = true; sync();
       var go = function () { if (wait) { wait = false; sync(); } };
-      window.Tower.fly(song, rect, tw.el, go);
+      if (rect) window.Tower.fly(song, rect, tw.el, go); else setTimeout(go, 120);
     } };
   }
   // 지금 보고 있는 키(at())를 내 키로 기억하는 단추. 기억한 키와 같으면 지우는 단추가 된다
@@ -1303,6 +1351,10 @@
   function init() {
     document.getElementById('rangeBtn').addEventListener('click', function () { openRangeEditor(); });
     document.getElementById('partyBtn').addEventListener('click', openParty);
+    document.addEventListener('keydown', sideKeys);
+    // 창의 폭이 바뀌어 배치가 달라지면 열린 창을 닫고 다시 그린다
+    var flip = function () { closeSheet(); render({ noIntro: true }); };
+    if (WIDE) { if (WIDE.addEventListener) WIDE.addEventListener('change', flip); else if (WIDE.addListener) WIDE.addListener(flip); }
     Array.prototype.forEach.call(document.querySelectorAll('#tabs button'), function (b) {
       b.addEventListener('click', function () { state.tab = b.getAttribute('data-tab'); render(); window.scrollTo(0, 0); });
     });
