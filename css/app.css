@@ -45,7 +45,8 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .card .info { flex: 1; min-width: 0; }
 .card .title { font-weight: 700; overflow-wrap: anywhere; }
 .card .artist { color: var(--dim); font-size: 13px; overflow-wrap: anywhere; }
-.card .tj { margin-top: 3px; line-height: 0; }
+.card .tj { margin-top: 3px; line-height: 0; display: flex; align-items: center; gap: 5px; }
+.card .tj .tjlab { color: var(--dim); font-size: 10px; font-weight: 700; line-height: 1; letter-spacing: .04em; }
 .card .side { flex: none; text-align: right; display: flex; flex-direction: column; align-items: flex-end; gap: 4px; }
 .badge { display: inline-block; padding: 2px 9px; border-radius: 10px; font-size: 12px; font-weight: 700; color: var(--on-accent); white-space: nowrap; }
 .badge.ok { background: var(--ok); } .badge.shift { background: var(--shift); } .badge.challenge { background: var(--challenge); }
