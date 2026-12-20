@@ -28,6 +28,11 @@
     }
     return out;
   }
+  // 반음 하나의 줄 길이 (곡 상세의 무대용). 그림 범위 밖의 음도 같은 굴곡으로 이어진다
+  function at(song, midi) {
+    var seed = hash(song.title + '|' + song.artist), u = (midi - LO) / (3 * STEP), k = Math.floor(u), f = u - k;
+    return 0.12 + 0.84 * ((rnd(seed, k + 40) * (1 - f) + rnd(seed, k + 41) * f) * 0.78 + rnd(seed, midi - LO + 99 * STEP) * 0.22);
+  }
   function rowOf(midi, rows) { return Math.max(0, Math.min(rows - 1, Math.floor((midi - LO) / (HI - LO) * rows))); }
   // 켜지는 줄 {from, to, tail}. 줄 0 이 맨 아래. 최고음을 모르면 null, tail = 최저음을 몰라 흐려지는 곡
   function lit(song, rows) {
@@ -79,7 +84,7 @@
     return svg;
   }
 
-  var Cover = { make: make, _widths: widths, _lit: lit, _path: pathOf, ROWS: ROWS };
+  var Cover = { make: make, at: at, LO: LO, HI: HI, _widths: widths, _lit: lit, _path: pathOf, ROWS: ROWS };
   if (G) G.Cover = Cover;
   if (typeof module !== 'undefined' && module.exports) module.exports = Cover;
 })();
