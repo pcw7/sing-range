@@ -4,6 +4,7 @@
   - 최고음이 빈 줄은 넣지 않는다.
   - 음 표기는 한국식(2옥타브 라), 영문(A4), 일본식(hiA · mid2G · mid1C · lowG · hihiA)을 읽는다.
   - songs.csv 에 이미 최고음이 있는 곡은 건드리지 않는다. 최저음만 있던 곡은 그 최저음을 이어받는다.
+  - 예외: 적힌 최고음이 가성뿐인 곡(메모에 '최고음은 가성')은 그보다 낮은 진성 최고음이 오면 바꾸고, 가성 값은 메모로 옮긴다.
   - 넣은 줄은 출처 칸에 URL 이 들어가고 검증 칸은 비워 둔다(미검증).
 
 사용:
@@ -17,7 +18,7 @@ import re
 import sys
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
-from build_data import CSV_COLUMNS, SONGS_CSV, parse_note  # noqa: E402
+from build_data import CSV_COLUMNS, FALSETTO_MEMO, SONGS_CSV, parse_note  # noqa: E402
 
 NAMES = ["도", "도#", "레", "레#", "미", "파", "파#", "솔", "솔#", "라", "라#", "시"]
 J_BASE = {"lowlow": 21, "low": 33, "mid1": 45, "mid2": 57, "hi": 69, "hihi": 81, "hihihi": 93}
@@ -80,11 +81,15 @@ def main():
             problems.append(f"{label}: 값이 이상함 (최저 {ko(low)}, 최고 {ko(high)})")
             continue
         old = by_tj.get(tj)
-        if old and (old.get("최고음") or "").strip():
+        old_high = parse_note(old["최고음"]) if old and (old.get("최고음") or "").strip() else None
+        falsetto = old_high is not None and FALSETTO_MEMO in (old.get("메모") or "") and high < old_high
+        if old_high is not None and not falsetto:
             kept += 1
             continue
         memo = [(row.get("비고") or "").strip()]
-        if old and low is None and (old.get("최저음") or "").strip():      # 최저음만 있던 곡
+        if falsetto and "가성으로는" not in memo[0]:             # 비고에 직접 적었으면 그대로 둔다
+            memo.append(f"가성으로는 {ko(old_high)}까지 올라감")
+        if old and low is None and (old.get("최저음") or "").strip():      # 최저음을 이미 아는 곡
             low = parse_note(old["최저음"])
             memo.append("최저음 출처: " + old.get("출처", ""))
             if low >= high:

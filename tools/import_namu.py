@@ -33,6 +33,9 @@ GENDER_CSV = ROOT / "db" / "artist_gender.csv"
 NAMES = ["도", "도#", "레", "레#", "미", "파", "파#", "솔", "솔#", "라", "라#", "시"]
 VARIANT = re.compile(r"live|라이브|remix|리믹스|ver\b|ver\.|버전|acoustic|어쿠스틱|inst|cover|커버|콘서트|방송|무대|\bmix\b|\bedit\b|remake|리메이크|재녹음|remaster|리마스터|version", re.I)
 
+# TJ 제목과 위키 제목이 달라 저절로 이어지지 않는 차트 곡: TJ 번호 → 함께 찾아볼 위키 제목(가수는 그대로 맞춰 본다)
+TITLE_ALIASES = {15851: ["내 사람"]}      # TJ 「내 사람 : Partner For Life」 — 진성 값은 위키의 「내 사람」 줄에만 있다
+
 # 같은 가수의 다른 표기 → 대표 꼴 (모두 squash 로 정규화한 꼴)
 ALIASES = {
     "엠씨더맥스": "mcthemax", "버즈": "buzz", "포맨": "4men", "케이윌": "kwill",
@@ -347,7 +350,7 @@ def main():
 
     out, near, conflicts = [], [], 0
     for tj, song in songs.items():
-        cands = by_title.get(norm_title(song["title"]), [])
+        cands = [e for t in [song["title"]] + TITLE_ALIASES.get(tj, []) for e in by_title.get(norm_title(t), [])]
         tokens = artist_tokens(song["artist"])
         hits = [e for e in cands if artist_tokens(e["artist"]) & tokens]
         if not hits:
