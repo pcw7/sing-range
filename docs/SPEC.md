@@ -190,6 +190,10 @@ WN = `{low: 55, high: 74, voice: 'f'}`(여 보통), WL = `{low: 52, high: 69, vo
 
 ## 7. 화면
 
+**노래방 번호는 지금 화면에 보이지 않는다**(2026-12-20, 사용자 요청 — TJ 와 금영(KY)의 번호가 달라 헷갈린다). `site/js/app.js` 의
+`SHOW_NO = false` 하나로 카드 · 부를 곡 · 곡 상세 · 크게 보기 · 번호 검색이 모두 꺼진다. 아래에서 'TJ 번호'를 보인다고 적은 곳은
+`SHOW_NO = true` 일 때의 이야기다. 번호는 곡의 고유 키(찜 · 부를 곡 저장, 영상 찾기 링크)로는 계속 쓴다.
+
 위쪽에 앱 이름과 **내 음역 표시**(예: "내 음역 0옥 솔 ~ 2옥 솔 ✎")가 항상 보이고, 누르면 음역 편집 창이 뜬다.
 아래쪽에 탭 4개: **추천 · 차트 · 검색 · 찜**.
 
@@ -281,7 +285,8 @@ WN = `{low: 55, high: 74, voice: 'f'}`(여 보통), WL = `{low: 52, high: 69, vo
 - 곡 카드의 `＋`(담기) / `✓`(담김, 다시 누르면 뺌), 곡 상세의 `부를 곡에 담기` · `번호 크게 보기`(그 곡 하나).
 - 부를 곡 화면: `번호 크게 보기`, 곡마다 `▲ ▼ 불렀어요 ✕`, 맨 아래 `부른 곡 지우기` · `모두 지우기`(한 번 더 눌러야 지움).
 - 목록 다루기는 DOM 없는 순수 함수 `Remote._queue`: `add remove move setDone clearDone nextIndex normalize`(모두 새 목록을 돌려줌).
-- `Remote.open({items:[{tj,title,artist,keyText,color,done}], index, onDone(tj,done), onClose})` / `close()` / `isOpen()`.
+- `Remote.open({items:[{tj,title,artist,keyText,color,done}], index, showNo, onDone(tj,done), onClose})` / `close()` / `isOpen()`.
+  `showNo: false`(지금 앱의 값)면 번호 없이 제목(크게) · 가수 · 키 순서로 보이고 단추 이름도 `크게 보기`다. 아래는 번호를 보일 때.
   전체 화면 층(z 50): 순번 · ✕, 폭을 꽉 채우는 LED 번호(`_fitSize(digits, boxW, maxH)`), 큰 키 문구, 제목 · 가수, `◀ 이전` · `불렀어요 · 다음 ▶`(좌우 쓸기도).
   마지막 곡을 부르면 "다 불렀어요". 열려 있는 동안 `navigator.wakeLock`(없으면 건너뜀). ✕ · Esc 로 닫고 리스너를 모두 정리.
 - 내 음역 편집 창 맨 아래: `window.PWA` 가 있고 앱으로 열린 게 아니면 `홈 화면에 앱으로 추가`(설치 가능할 때) 또는 아이폰 안내 한 줄.
