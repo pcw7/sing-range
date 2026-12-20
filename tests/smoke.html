@@ -127,6 +127,7 @@ function run(i) {
       }
       tabs[3].click();
       var inp = d.querySelector('input[type=search]');
+      if (q('.card').length !== 30 || q('.subhead')[0].textContent !== '많이 부르는 곡') throw new Error('빈 검색 화면에 많이 부르는 곡이 없음: ' + q('.card').length);
       inp.value = '사랑';
       line.push('검색 ' + timed(function () { inp.dispatchEvent(new w.Event('input', { bubbles: true })); }) + 'ms/' + q('.card').length + '장');
       var first = q('.card')[0];
@@ -166,16 +167,30 @@ function run(i) {
         var ownKey = function () { var b = d.querySelector('.qrow .key.mine > b'); return b ? '내 키 ' + b.textContent : '없음'; };
         same(q('.card .mykey')[0].textContent, '곡 줄');
         d.querySelector('.sheet .close').click();
-        q('.card .addq')[0].click();
+        q('.card .addq')[0].click(); q('.card .addq')[1].click();
         tabs[4].click();
-        q('.mine-pick .chip')[0].click();
+        q('.mine-pick button')[0].click();
         same(ownKey(), '부를 곡');
+        // 평소에는 ✓ 하나만, '순서 · 빼기' 를 누르면 ▲ ▼ ✕ 가 나온다
+        var order = function () { return q('.qrow').map(function (r) { return r.getAttribute('data-tj'); }).join(); }, o0 = order();
+        if (q('.qrow').length !== 2 || q('.qact').length || q('.qfoot').length) throw new Error('부를 곡의 평소 모습이 다름');
+        q('.qdone')[1].click(); if (!q('.qrow')[1].classList.contains('done')) throw new Error('불렀어요가 표시되지 않음');
+        q('.qdone')[1].click(); if (q('.qrow.done').length) throw new Error('불렀어요가 되돌려지지 않음');
+        d.querySelector('.qedit').click();
+        if (q('.qact').length !== 6 || q('.qdone').length) throw new Error('순서 바꾸기 단추가 없음');
+        q('.qdown')[0].click(); if (order() === o0) throw new Error('순서가 바뀌지 않음');
+        q('.qup')[1].click(); if (order() !== o0) throw new Error('순서가 돌아오지 않음');
+        q('.qrow')[0].click(); if (d.querySelector('.sheet')) throw new Error('순서를 바꾸는 중에 상세가 열림');
+        q('.qout')[1].click(); if (q('.qrow').length !== 1) throw new Error('곡이 빠지지 않음');
+        d.querySelector('.qedit').click(); if (q('.qact').length) throw new Error('순서 바꾸기가 끝나지 않음');
+        var rk = function () { return Array.prototype.map.call(d.querySelectorAll('.rm-key .rm-ktop, .rm-key b'), function (x) { return x.textContent; }).join(' '); };
         d.querySelector('.qgo').click();
-        same((d.querySelector('.rm-key') || {}).textContent, '크게 보기');
+        same(rk(), '크게 보기');
+        if (!d.querySelector('.rm-art .cv')) throw new Error('크게 보기에 표지가 없음');
         // 크게 보기에서 한 키 내렸다가 → 목록의 딱지 · 저장 · 상세의 키가 따라오는지
         var bt = q('.rm-kstep'), dn = !bt[0].disabled;
         (dn ? bt[0] : bt[1]).click();
-        want = d.querySelector('.rm-key').textContent.replace(/ · .*/, '');
+        want = rk();
         if (want.indexOf('내 키 ') !== 0) throw new Error('크게 보기에서 키가 바뀌지 않음: ' + want);
         w.Remote.close();
         same(ownKey(), '키를 고친 뒤 부를 곡');
@@ -183,7 +198,7 @@ function run(i) {
         if ('내 키 ' + d.querySelector('.sheet .kbig').textContent !== want) throw new Error('상세의 키가 다름');
         q('.sheet .btn.primary')[0].click();
         d.querySelector('.rm-kclear').click();
-        if (d.querySelector('.rm-key').textContent.indexOf('내 키 −') === 0 || d.querySelector('.rm-key').textContent.indexOf('내 키 +') === 0) throw new Error('내 키가 지워지지 않음');
+        if (d.querySelector('.rm-key.mine')) throw new Error('내 키가 지워지지 않음');
         if (d.querySelector('.sheet .kkeep').className.indexOf(' on') >= 0) throw new Error('뒤의 상세가 지운 것을 모름');
         (dn ? q('.rm-kstep')[0] : q('.rm-kstep')[1]).click();
         if (d.querySelector('.sheet .kkeep').className.indexOf(' on') < 0) throw new Error('뒤의 상세가 새 키를 모름');

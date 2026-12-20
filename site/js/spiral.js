@@ -124,20 +124,22 @@
     labels.forEach(function (l) { l.e.style.display = 'none'; scene.appendChild(l.e); });
     scene.appendChild(ring);
     var ctrl = el('div', 'spr-ctrl');
+    // 한 줄: [−] 바로 가기 [+]
     var row = el('div', 'spr-row');
-    var bDown = el('button', 'spr-btn', '▼ 낮게'), bUp = el('button', 'spr-btn', '▲ 높게');
+    var bDown = el('button', 'spr-btn', '−'), bUp = el('button', 'spr-btn', '+');
     bDown.type = bUp.type = 'button';
-    row.appendChild(bDown); row.appendChild(bUp);
-    var chips = el('div', 'spr-chips');
+    bDown.setAttribute('aria-label', '한 음 낮게'); bUp.setAttribute('aria-label', '한 음 높게');
+    var chips = el('div', 'spr-jumps');
     function chip(text, midi) {
-      var c = el('button', 'spr-chip', text);
+      var c = el('button', 'spr-jump', text);
       c.type = 'button';
       on(c, 'click', function () { go(midi, true); });
       chips.appendChild(c);
     }
     if (range) { chip('내 최저음', range.low); chip('내 최고음', range.high); }
-    if (B.busiest != null) chip('곡이 많은 음', B.busiest);
-    ctrl.appendChild(row); if (chips.childNodes.length) ctrl.appendChild(chips);
+    if (B.busiest != null) chip('곡 많은 음', B.busiest);
+    row.appendChild(bDown); row.appendChild(chips); row.appendChild(bUp);
+    ctrl.appendChild(row);
     root.appendChild(head); root.appendChild(scene); root.appendChild(ctrl);
     host.appendChild(root);
 

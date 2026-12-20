@@ -373,7 +373,7 @@
       art.textContent = ''; art.appendChild(window.Cover.make(song, 150, { h: 176, rows: 24 }));
       why.className = 'hero-why ' + r.status; why.textContent = heroWhy(r);
       title.textContent = song.title;
-      title.className = 'hero-t' + (song.title.length > 7 ? ' long' : '');
+      title.className = 'hero-t' + (song.title.length > 6 ? ' long' : '');
       sub.textContent = ''; sub.appendChild(subLine(song));
       add.setAttribute('data-add', String(song.tj)); paintAdd(add, song.tj);
       if (wide() && sideAuto && sideSong !== song) showSide(song);
@@ -539,8 +539,6 @@
   function viewSpiral(v) {
     if (!window.Spiral) { v.appendChild(h('div', { class: 'empty', text: '나선을 불러오지 못했어요.' })); return; }
     v.appendChild(h('p', { class: 'help', style: 'margin-top:0', text: range ? '최고음이 같은 곡끼리 모았어요. 빛나는 곳이 내 음역이에요.' : '내 음역을 정하면 내 자리가 빛나요.' }));
-    if (range) v.appendChild(h('p', { class: 'help', style: 'font-size:12px;margin-top:-4px', text: '한 옥타브 바꿔 부르는 곡은 옮긴 자리에 놓았어요.' }));
-    else v.appendChild(h('button', { class: 'btn', type: 'button', text: '음역 정하기', onclick: function () { openRangeEditor(); } }));
     var box = h('div', { class: 'spiral-box' }), area = h('div', { class: 'spiral-list' });
     v.appendChild(box); v.appendChild(area);
     try {
@@ -566,6 +564,7 @@
       h('b', { text: '이 음이 최고음인 곡 ' + songs.length + '곡' }),
       listenBtn(midi, '이 음 듣기', '▶ 듣기')
     ]));
+    if (range && songs.some(function (s) { return Fit.judge(s, range).octave; })) area.appendChild(h('p', { class: 'help', text: '한 옥타브 바꿔 부르는 곡은 옮긴 자리에 놓았어요.' }));
     appendList(area, chartItems(songs), '이 음이 최고음인 곡이 없어요.');
   }
   function viewChart(v) {
@@ -587,14 +586,18 @@
     if (DATA.chart && DATA.chart.source) v.appendChild(h('div', { class: 'note', text: DATA.chart.source + ' · ' + DATA.chart.from + ' ~ ' + DATA.chart.to }));
   }
 
-  var SEARCH_MAX = 100;
+  var SEARCH_MAX = 100, SEARCH_TOP = 30;   // SEARCH_TOP: 글자를 넣기 전에 보이는 많이 부르는 곡
   function viewSearch(v) {
     var out = h('div');
-    var inp = h('input', { class: 'input', type: 'search', placeholder: SHOW_NO ? '제목 · 가수 · TJ 번호' : '제목 · 가수', value: state.query, autocomplete: 'off' });
+    var inp = h('input', { class: 'input', type: 'search', placeholder: SHOW_NO ? '제목 · 가수 · TJ 번호로 찾기' : '제목이나 가수로 찾기', 'aria-label': '곡 찾기', value: state.query, autocomplete: 'off' });
     function run() {
       out.textContent = '';
       var q = norm(state.query);
-      if (!q) { out.appendChild(h('div', { class: 'empty', text: SHOW_NO ? '제목, 가수, TJ 번호로 찾아 보세요.' : '제목이나 가수로 찾아 보세요.' })); return; }
+      if (!q) {
+        out.appendChild(h('div', { class: 'subhead', text: '많이 부르는 곡' }));
+        appendList(out, plainItems(SONGS.filter(function (s) { return s.pop != null; }).sort(popCmp).slice(0, SEARCH_TOP)));
+        return;
+      }
       var hit = SONGS.filter(function (s) { return norm(s.title).indexOf(q) >= 0 || norm(s.artist).indexOf(q) >= 0 || (SHOW_NO && String(s.tj).indexOf(q) >= 0); });
       hit.sort(popCmp);
       appendList(out, chartItems(hit.slice(0, SEARCH_MAX)), '찾는 곡이 없어요.');
@@ -605,14 +608,20 @@
     run();
   }
 
+  // 둘 중 하나를 고르는 한 줄 전환 단추. items: [값, 글자, (수)]
+  function pickTrack(cls, label, items, current, onPick) {
+    return h('div', { class: 'group-pick two ' + cls, role: 'group', 'aria-label': label }, items.map(function (p) {
+      var on = p[0] === current;
+      return h('button', { class: on ? 'on' : '', type: 'button', 'data-v': p[0], 'aria-pressed': String(on), onclick: function () { onPick(p[0]); } }, [p[1], p[2] == null ? null : h('small', { text: String(p[2]) })]);
+    }));
+  }
+
   function viewFav(v) {
     if (!Q) { favList(v); return; }
     if (state.mine !== 'queue' && state.mine !== 'fav') state.mine = queue.length ? 'queue' : 'fav';
-    var pick = h('div', { class: 'mine-pick' });
-    [['queue', '부를 곡 ' + queue.length], ['fav', '찜 ' + favs.length]].forEach(function (p) {
-      pick.appendChild(h('button', { class: 'chip' + (state.mine === p[0] ? ' on' : ''), type: 'button', text: p[1], onclick: function () { state.mine = p[0]; render({ noIntro: true }); } }));
-    });
-    v.appendChild(pick);
+    v.appendChild(pickTrack('mine-pick', '어떤 목록을 볼까요', [['queue', '부를 곡', queue.length], ['fav', '찜', favs.length]], state.mine, function (k) {
+      state.mine = k; state.qedit = false; render({ noIntro: true });
+    }));
     if (state.mine === 'queue') viewQueue(v); else favList(v);
   }
   function favList(v) {
@@ -622,14 +631,13 @@
 
   // ---------- 부를 곡 ----------
   var confirmClear = false;
-  function keyText(song) {
-    var k = myKey(song);
-    if (k != null) { var o = myKeyOctave(song, k); return '내 키 ' + keyName(k) + (o ? ' · 한\u00a0옥타브\u00a0' + (o < 0 ? '아래' : '위') : ''); }
-    var r = judgeOf(song);
-    if (!r || r.status === 'unknown') return '';
-    var s = r.status === 'hard' ? '어려움' : (r.status === 'challenge' ? '도전 · ' : '') + keyName(r.key);
-    if (r.octave !== 0) s += ' · 한\u00a0옥타브\u00a0' + (r.octave < 0 ? '아래' : '위');
-    return s;
+  // 크게 보기에 쓰는 키: { tone 색, top 위 글, main 큰 글, sub 아래 글 }. 보일 것이 없으면 null
+  function keyParts(song) {
+    var oct = function (o) { return o ? '한 옥타브 ' + (o < 0 ? '아래' : '위') + '로' : ''; };
+    var k = myKey(song), r = k == null ? judgeOf(song) : null;
+    if (k != null) return { tone: 'mine', top: '내 키', main: keyName(k), sub: oct(myKeyOctave(song, k)) };
+    if (r && r.status !== 'unknown') return { tone: r.status, top: r.status === 'hard' ? '' : r.status === 'challenge' ? '도전' : '권하는 키', main: r.status === 'hard' ? '어려움' : keyName(r.key), sub: oct(r.octave) };
+    return canMyKey() ? { tone: 'none', top: '', main: '내 키 정하기', sub: '' } : null;
   }
   function canMyKey() { return !!K && !groupMode(); }
   // 크게 보기에서 키를 한 칸 옮길 때의 출발점: 내 키 → 권하는 키 → (자료가 없거나 어려운 곡은) 원키
@@ -640,11 +648,11 @@
   }
   function remoteKey(song) {
     var at = singKey(song);
-    return { keyText: keyText(song) || (canMyKey() ? '내 키 정하기' : ''), down: !K || at > -K.MAX, up: !K || at < K.MAX, mine: myKey(song) != null };
+    return { key: keyParts(song), down: !K || at > -K.MAX, up: !K || at < K.MAX, mine: myKey(song) != null };
   }
   function remoteItem(e) {
     var s = BY_TJ[e.tj], k = remoteKey(s);
-    return { tj: e.tj, title: s.title, artist: s.artist, keyText: k.keyText, down: k.down, up: k.up, mine: k.mine, color: s.high != null ? FX.pitchTint(s.high) : '#c9cbd6', done: e.done };
+    return { tj: e.tj, title: s.title, artist: s.artist, key: k.key, down: k.down, up: k.up, mine: k.mine, color: s.high != null ? FX.pitchTint(s.high) : '#c9cbd6', done: e.done };
   }
   var detailKey = null;   // 열려 있는 곡 상세의 키 구역 { tj, follow(키) } — 크게 보기에서 바꾼 키를 따라가게
   function openRemote(entries, index) {
@@ -653,6 +661,7 @@
     if (!list.length) return;
     window.Remote.open({
       items: list.map(remoteItem), index: index, showNo: SHOW_NO,
+      art: function (tj, size, height) { return window.Cover.make(BY_TJ[tj], size, { h: height, rows: 24 }); },
       onKey: !canMyKey() ? null : function (tj, dir) {
         var s = BY_TJ[tj];
         setMyKey(s, dir === 0 ? null : K.step(singKey(s), dir));
@@ -666,30 +675,45 @@
   function viewQueue(v) {
     confirmClear = false;
     var list = queue.filter(function (e) { return BY_TJ[e.tj]; });
-    if (!list.length) { v.appendChild(h('div', { class: 'empty', text: '추천이나 검색에서 ＋ 를 눌러 오늘 부를 곡을 담아 보세요.' })); return; }
-    if (window.Remote && window.Remote.open) {
-      var go = Q.nextIndex(list, -1);
-      v.appendChild(h('button', { class: 'btn primary qgo', type: 'button', text: SHOW_NO ? '번호 크게 보기' : '크게 보기', onclick: function () { openRemote(list, go < 0 ? 0 : go); } }));
-    }
+    if (!list.length) { state.qedit = false; v.appendChild(h('div', { class: 'empty', text: '추천이나 검색에서 ＋ 를 눌러 오늘 부를 곡을 담아 보세요.' })); return; }
+    var edit = !!state.qedit, go = Q.nextIndex(list, -1);
+    v.appendChild(h('div', { class: 'qbar' }, [
+      edit ? h('span', { class: 'help', text: '▲ ▼ 로 순서를 바꾸고 ✕ 로 빼요.' })
+        : window.Remote && window.Remote.open ? h('button', { class: 'btn primary qgo', type: 'button', text: SHOW_NO ? '번호 크게 보기' : '크게 보기', onclick: function () { openRemote(list, go < 0 ? 0 : go); } }) : h('span'),
+      h('button', { class: 'gend qedit' + (edit ? ' on' : ''), type: 'button', 'aria-pressed': String(edit), text: edit ? '다 했어요' : '순서 · 빼기', onclick: function () {
+        state.qedit = !edit; render({ noIntro: true });
+        var b = document.querySelector('#view .qedit'); if (b) b.focus();
+      } })
+    ]));
     list.forEach(function (e, i) {
       var song = BY_TJ[e.tj];
-      var rerender = function (q) { setQueue(q); render({ noIntro: true }); };
-      var c = h('div', { class: 'card qrow' + (e.done ? ' done' : ''), 'data-tj': String(song.tj) }, [
+      // 다시 그린 뒤에도 같은 단추에 초점을 둔다(키보드로 이어서 누를 수 있게)
+      var rerender = function (q, cls) {
+        setQueue(q); render({ noIntro: true });
+        var b = document.querySelector('#view .qrow[data-tj="' + song.tj + '"] .' + cls);
+        if (b && !b.disabled) b.focus({ preventScroll: true });
+      };
+      var act = function (cls, text, label, off, q) {
+        return h('button', { class: 'qact ' + cls, type: 'button', 'aria-label': song.title + ' ' + label, text: text, disabled: off, onclick: function () { rerender(q(), cls); } });
+      };
+      var c = h('div', { class: 'card qrow' + (e.done ? ' done' : '') + (edit ? ' edit' : ''), 'data-tj': String(song.tj) }, [
         h('div', { class: 'rank', text: String(i + 1) }),
         window.Cover.make(song, 48),
         h('div', { class: 'info' }, [titleLine(song), subLine(song), numberRow(song)]),
-        keyCell(song, true),
-        h('div', { class: 'qacts' }, [
-          h('button', { class: 'btn', type: 'button', 'aria-label': '위로', text: '▲', disabled: i === 0, onclick: function () { rerender(Q.move(queue, e.tj, -1)); } }),
-          h('button', { class: 'btn', type: 'button', 'aria-label': '아래로', text: '▼', disabled: i === list.length - 1, onclick: function () { rerender(Q.move(queue, e.tj, 1)); } }),
-          h('button', { class: 'btn qdone' + (e.done ? ' on' : ''), type: 'button', text: e.done ? '✓ 불렀어요' : '불렀어요', onclick: function () { rerender(Q.setDone(queue, e.tj, !e.done)); } }),
-          h('button', { class: 'btn', type: 'button', 'aria-label': '빼기', text: '✕', onclick: function () { rerender(Q.remove(queue, e.tj)); } })
-        ])
+        edit ? null : keyCell(song, true),
+        edit ? act('qup', '▲', '위로', i === 0, function () { return Q.move(queue, e.tj, -1); }) : null,
+        edit ? act('qdown', '▼', '아래로', i === list.length - 1, function () { return Q.move(queue, e.tj, 1); }) : null,
+        edit ? act('qout', '✕', '빼기', false, function () { return Q.remove(queue, e.tj); })
+          : h('button', { class: 'qdone' + (e.done ? ' on' : ''), type: 'button', 'aria-pressed': String(!!e.done), 'aria-label': song.title + ' 불렀어요', onclick: function () { rerender(Q.setDone(queue, e.tj, !e.done), 'qdone'); } }, [icon('M6 12.5l4 4 8-9', 20)])
       ]);
-      c.addEventListener('click', function (ev) { if (!ev.target.closest('button')) openDetail(song, c); });
+      c.addEventListener('click', function (ev) { if (!edit && !ev.target.closest('button')) openDetail(song, c); });
       v.appendChild(c);
     });
     var hasDone = list.some(function (e) { return e.done; });
+    if (!edit) {
+      if (!hasDone) v.appendChild(h('div', { class: 'note', text: '부른 곡은 오른쪽 ✓ 를 눌러 표시해요.' }));
+      return;
+    }
     var clearBtn = h('button', { class: 'btn', type: 'button', text: '부른 곡 지우기', disabled: !hasDone, onclick: function () { setQueue(Q.clearDone(queue)); render({ noIntro: true }); } });
     var allBtn = h('button', { class: 'btn', type: 'button', text: '모두 지우기' });
     allBtn.addEventListener('click', function () {
@@ -718,6 +742,7 @@
     introCards = [];
     introLeft = (opts.noIntro || opts.slide) ? 0 : INTRO;
     heroMove = opts.noIntro || opts.keepHero ? null : opts.slide || 0;
+    if (state.tab !== 'fav') state.qedit = false;
     ({ rec: viewRec, chart: viewChart, spiral: viewSpiral, search: viewSearch, fav: viewFav })[state.tab](v);
     v.appendChild(h('div', { class: 'credit', text: creditLine() }));
     eachIn('[data-scroll]', function (el) { el.scrollLeft = scrollMem[el.getAttribute('data-scroll')] || 0; });
@@ -1033,8 +1058,8 @@
     function sync() {
       els.low.textContent = Notes.koShort(d.low) + ' (' + Notes.sci(d.low) + ')';
       els.high.textContent = Notes.koShort(d.high) + ' (' + Notes.sci(d.high) + ')';
-      els.voiceBtns.forEach(function (b) { b.className = 'chip' + (b.getAttribute('data-v') === d.voice ? ' on' : ''); });
-      els.presetBtns.forEach(function (b, i) { b.className = 'btn' + (dirty && PRESETS[i][1] === d.low && PRESETS[i][2] === d.high && PRESETS[i][3] === d.voice ? ' on' : ''); });
+      els.voiceBtns.forEach(function (b) { var on = b.getAttribute('data-v') === d.voice; b.className = on ? 'on' : ''; b.setAttribute('aria-pressed', String(on)); });
+      els.presetBtns.forEach(function (b, i) { b.style.display = PRESETS[i][3] === d.voice ? '' : 'none'; b.className = 'btn' + (dirty && PRESETS[i][1] === d.low && PRESETS[i][2] === d.high && PRESETS[i][3] === d.voice ? ' on' : ''); });
     }
     function step(which, delta) {
       var v = d[which] + delta;
@@ -1047,20 +1072,19 @@
       els[which] = val;
       return h('div', { class: 'stepper' }, [
         h('div', { class: 'lab', text: label }),
-        h('button', { class: 'btn', type: 'button', 'aria-label': label + ' 반음 내리기', text: '−', onclick: function () { step(which, -1); } }),
+        h('button', { class: 'kstep', type: 'button', 'aria-label': label + ' 반음 내리기', text: '−', onclick: function () { step(which, -1); } }),
         val,
-        h('button', { class: 'btn', type: 'button', 'aria-label': label + ' 반음 올리기', text: '+', onclick: function () { step(which, 1); } }),
+        h('button', { class: 'kstep', type: 'button', 'aria-label': label + ' 반음 올리기', text: '+', onclick: function () { step(which, 1); } }),
         (window.Sound && window.Sound.supported()) ? h('button', { class: 'btn listen', type: 'button', 'aria-label': label + ' 듣기', text: '▶', onclick: function () { window.Sound.play(d[which]); } }) : null
       ]);
     }
-    els.voiceBtns = [['m', '남성 음역'], ['f', '여성 음역']].map(function (p) {
-      return h('button', { 'data-v': p[0], type: 'button', class: 'chip', text: p[1], onclick: function () { d.voice = p[0]; commit(); } });
-    });
+    var voice = pickTrack('voice-pick', '목소리', [['m', '남성 음역'], ['f', '여성 음역']], d.voice, function (k) { d.voice = k; commit(); });
+    els.voiceBtns = Array.prototype.slice.call(voice.childNodes);
     els.presetBtns = PRESETS.map(function (p) {
-      return h('button', { type: 'button', onclick: function () { d.low = p[1]; d.high = p[2]; d.voice = p[3]; commit(); } }, [p[0], h('br'), h('small', { text: Notes.koShort(p[1]) + ' ~ ' + Notes.koShort(p[2]) })]);
+      return h('button', { type: 'button', onclick: function () { d.low = p[1]; d.high = p[2]; d.voice = p[3]; commit(); } }, [p[0].replace(/^. · /, ''), h('br'), h('small', { text: Notes.koShort(p[1]) + ' ~ ' + Notes.koShort(p[2]) })]);
     });
     return {
-      voice: h('div', { class: 'seg' }, els.voiceBtns),
+      voice: voice,
       presets: h('div', { class: 'grid3' }, els.presetBtns),
       steppers: h('div', null, [stepper('low', '최저음'), stepper('high', '최고음')]),
       sync: sync,
@@ -1076,37 +1100,31 @@
     var d = range ? { low: range.low, high: range.high, voice: range.voice } : (fv === 'f' ? { low: 55, high: 74, voice: 'f' } : { low: 43, high: 67, voice: 'm' });
     var pk = rangePicker(d, function () { setRange({ low: d.low, high: d.high, voice: d.voice }); }, !!range);
 
-    var mic = canMic()
-      ? h('div', null, [
-        h('button', { class: 'btn', type: 'button', style: 'width:100%', text: '마이크로 재기', onclick: function () { startMeasure(d.voice); } }),
-        h('p', { class: 'help', text: '"아~" 소리를 내면 가장 낮은 음과 높은 음을 재 드려요.' })
-      ])
-      : h('p', { class: 'help', text: '이 환경에서는 마이크를 쓸 수 없어요(https 주소나 localhost 에서만 켜집니다).' });
+    var way = function (title, note, onclick) { return h('button', { class: 'btn way', type: 'button', onclick: onclick }, [title, h('small', { text: note })]); };
 
     var c = h('div', null, [
       h('h2', { text: '내 음역' }),
-      h('h3', { text: '목소리' }),
       pk.voice,
-      h('h3', { text: '대략 고르기 (대략적인 값이에요)' }),
+      h('h3', { text: '대략 고르기 (정확한 값은 아니에요)' }),
       pk.presets,
-      window.Guess ? h('button', { class: 'btn', type: 'button', style: 'width:100%;margin-top:8px', text: '아는 노래로 알아보기', onclick: function () { openGuess(d.voice, hadRange); } }) : null,
       h('h3', { text: '직접 고르기' }),
       pk.steppers,
-      h('p', { class: 'help', text: '최고음은 한 번 겨우 내는 음이 아니라, 노래하면서 편하게 낼 수 있는 가장 높은 음으로 넣어 주세요.' }),
-      window.Sound && window.Sound.supported() ? h('p', { class: 'help', text: '소리가 안 나면 휴대폰의 무음 모드를 확인해 주세요.' }) : null,
-      h('h3', { text: '마이크로 재기' }),
-      mic,
-      shareBox(d),
-      h('button', { class: 'btn primary', type: 'button', style: 'width:100%;margin-top:16px', text: '완료', onclick: function () {
+      h('p', { class: 'help', text: '최고음은 겨우 내는 음이 아니라, 노래하면서 편하게 낼 수 있는 가장 높은 음이에요.' + (window.Sound && window.Sound.supported() ? ' 소리가 안 나면 휴대폰의 무음 모드를 확인해 주세요.' : '') }),
+      h('h3', { text: '음역을 모르겠다면' }),
+      h('div', { class: 'ways' }, [
+        canMic() ? way('마이크로 재기', '"아~" 소리를 내 보세요', function () { startMeasure(d.voice); }) : null,
+        window.Guess ? way('아는 노래로', '몇 곡만 답하면 돼요', function () { openGuess(d.voice, hadRange); }) : null
+      ]),
+      canMic() ? null : h('p', { class: 'help', text: '이 환경에서는 마이크를 쓸 수 없어요(https 주소나 localhost 에서만 켜집니다).' }),
+      h('div', { class: 'setrows' }, [shareBox(d), fxToggle(), installBox()]),
+      h('div', { class: 'sbar' }, [h('button', { class: 'btn primary', type: 'button', text: '완료', onclick: function () {
         if (!pk.dirty()) { pk.setDirty(true); setRange({ low: d.low, high: d.high, voice: d.voice }); }
         var fin = { low: d.low, high: d.high, voice: d.voice };
         closeSheet();
         if (!hadRange && window.Stage && window.Stage.reveal) {
           window.Stage.reveal({ low: fin.low, high: fin.high, groups: stageGroups(fin.voice), onDone: measureDone(fin.voice) });
         }
-      } }),
-      fxToggle(),
-      installBox()
+      } })])
     ]);
     openSheet(c);
     pk.sync();
@@ -1115,12 +1133,7 @@
   // ---------- 일행 ----------
   // 추천 탭 맨 위, 일행이 있을 때만: 나 / 모두 고르기 (일행을 더하고 빼는 단추는 화면 맨 위의 사람 그림)
   function whoBar() {
-    var row = h('div', { class: 'group-pick who-bar', role: 'group', 'aria-label': '누구에게 맞출까요' });
-    [['me', '나'], ['all', '모두 ' + (party.length + 1) + '명']].forEach(function (p) {
-      var on = groupMode() === (p[0] === 'all');
-      row.appendChild(h('button', { class: on ? 'on' : '', type: 'button', 'aria-pressed': String(on), text: p[1], onclick: function () { setWho(p[0]); } }));
-    });
-    return row;
+    return pickTrack('who-bar', '누구에게 맞출까요', [['me', '나'], ['all', '모두 ' + (party.length + 1) + '명']], groupMode() ? 'all' : 'me', setWho);
   }
   function voiceName(v) { return v === 'f' ? '여성' : '남성'; }
   function rangeText(m) { return voiceName(m.voice) + ' · ' + Notes.koShort(m.low) + ' ~ ' + Notes.koShort(m.high); }
@@ -1152,7 +1165,7 @@
       party.forEach(function (m) {
         box.appendChild(h('div', { class: 'prow' }, [
           h('div', { class: 'pinfo' }, [h('b', { text: m.name }), h('small', { text: rangeText(m) })]),
-          h('button', { class: 'btn', type: 'button', 'aria-label': m.name + ' 빼기', text: '✕', onclick: function () {
+          h('button', { class: 'qact', type: 'button', 'aria-label': m.name + ' 빼기', text: '✕', onclick: function () {
             party = party.filter(function (x) { return x !== m; });
             partyChanged(); draw();
           } })
@@ -1165,7 +1178,7 @@
         box.appendChild(h('h3', { text: '추가' }));
         box.appendChild(nameInp);
         box.appendChild(pk.voice);
-        box.appendChild(h('h3', { text: '대략 고르기 (대략적인 값이에요)' }));
+        box.appendChild(h('h3', { text: '대략 고르기 (정확한 값은 아니에요)' }));
         box.appendChild(pk.presets);
         box.appendChild(h('h3', { text: '직접 고르기' }));
         box.appendChild(pk.steppers);
@@ -1189,9 +1202,9 @@
     if (!window.Share) return null;
     var panel = h('div', { class: 'share-panel' });
     var open = false;
-    var toggle = h('button', { class: 'btn', type: 'button', style: 'width:100%;margin-top:10px', text: '내 음역 공유', onclick: function () {
-      open = !open; panel.style.display = open ? '' : 'none';
-    } });
+    var toggle = h('button', { class: 'setrow', type: 'button', 'aria-expanded': 'false', onclick: function () {
+      open = !open; panel.style.display = open ? '' : 'none'; toggle.setAttribute('aria-expanded', String(open));
+    } }, ['내 음역 공유', icon('M6 9.5l6 6 6-6', 18)]);
     panel.style.display = 'none';
     var nameInp = h('input', { class: 'input', type: 'text', maxlength: '20', placeholder: '내 이름 (선택, 20자까지)', autocomplete: 'off', 'aria-label': '내 이름' });
     var msg = h('p', { class: 'help' });
@@ -1281,11 +1294,14 @@
       var pr = G.progress(st), song = G.next(st);
       if (song) {
         box.appendChild(h('p', { class: 'help', text: '이 노래를 원키로 편하게 부르나요?' }));
-        box.appendChild(h('div', { class: 'qtitle', text: song.title }));
-        box.appendChild(h('div', { class: 'artist', style: 'color:var(--dim)', text: song.artist }));
-        box.appendChild(h('div', { class: 'help', text: '최고음 ' + Notes.ko(song.high) }));
-        var lb = listenBtn(song.high, '최고음 듣기', '▶ 최고음 듣기');
-        if (lb) { lb.style.marginLeft = '0'; box.appendChild(lb); }
+        box.appendChild(h('div', { class: 'gsong' }, [
+          window.Cover.make(song, 96),
+          h('div', null, [
+            h('div', { class: 'qtitle', text: song.title }),
+            h('div', { class: 'artist', text: song.artist }),
+            h('div', { class: 'ghigh' }, ['최고음 ' + Notes.ko(song.high), listenBtn(song.high, '최고음 듣기', '▶ 듣기')])
+          ])
+        ]));
         box.appendChild(h('div', { class: 'gbtns' }, [
           h('button', { class: 'btn primary', type: 'button', text: '편하게 불러요', onclick: function () { answer(song, 'ok'); } }),
           h('button', { class: 'btn', type: 'button', text: '높아서 힘들어요', onclick: function () { answer(song, 'high'); } }),
@@ -1315,10 +1331,10 @@
 
   // 화면 효과 켬/끔 (고른 적이 없으면 시스템의 '동작 줄이기' 를 따르고, 여기서 고르면 그 값이 우선한다)
   function fxToggle() {
-    var b = h('button', { class: 'btn', type: 'button', style: 'width:100%;margin-top:10px' });
+    var b = h('button', { class: 'setrow', type: 'button', role: 'switch' }, ['화면 효과', h('i', { class: 'sw' })]);
     var note = h('p', { class: 'help' });
     function sync() {
-      b.textContent = '화면 효과: ' + (FX.enabled() ? '켬' : '끔');
+      b.classList.toggle('on', FX.enabled()); b.setAttribute('aria-checked', String(FX.enabled()));
       note.textContent = (!FX.enabled() && FX.reducedBySystem() && !FX.userOff()) ? '기기의 동작 줄이기 설정에 맞춰 꺼 두었어요. 누르면 이 앱에서만 켤 수 있어요.' : '숫자 굴리기 · 입자 · 목록 등장 같은 움직임을 켜고 꺼요.';
     }
     b.addEventListener('click', function () { FX.setEnabled(!FX.enabled()); sync(); });
@@ -1334,7 +1350,7 @@
     function sync() {
       box.textContent = '';
       if (P.canInstall && P.canInstall()) {
-        box.appendChild(h('button', { class: 'btn', type: 'button', style: 'width:100%', text: '홈 화면에 앱으로 추가', onclick: function () {
+        box.appendChild(h('button', { class: 'setrow', type: 'button', text: '홈 화면에 앱으로 추가', onclick: function () {
           var p = P.install();
           if (p && p.then) p.then(sync, sync);
         } }));
@@ -1363,7 +1379,7 @@
     vw.addEventListener('touchstart', function (e) {
       sw = null;
       if (state.tab !== 'rec' || !range || e.touches.length !== 1 || !e.target.closest) return;
-      if (!e.target.closest('.list-area') || e.target.closest('.chips')) return;
+      if (!e.target.closest('.list-area') || e.target.closest('.gtabs')) return;
       sw = { x: e.touches[0].clientX, y: e.touches[0].clientY };
     }, { passive: true });
     vw.addEventListener('touchend', function (e) {
