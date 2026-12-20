@@ -13,6 +13,7 @@
   var SHOW_NO = false;
   var BAR_LO = 36, BAR_HI = 84;
   var KEY_RANGE = 'karaoke.range.v1', KEY_FAV = 'karaoke.favs.v1', KEY_QUEUE = 'karaoke.queue.v1';
+  var KEY_MYKEY = 'karaoke.keys.v1';   // 곡마다 내가 고른 키 (keys.js)
   var KEY_PARTY = 'karaoke.party.v1', KEY_WHO = 'karaoke.who.v1', PARTY_MAX = 8;
   var PRESETS = [
     ['남 · 낮은 편', 40, 62, 'm'], ['남 · 보통', 43, 67, 'm'], ['남 · 높은 편', 45, 71, 'm'],
@@ -37,6 +38,29 @@
   var queue = Q ? Q.normalize(load(KEY_QUEUE)) : [];
   function inQueue(tj) { for (var i = 0; i < queue.length; i++) if (queue[i].tj === tj) return true; return false; }
   function setQueue(q) { queue = q; save(KEY_QUEUE, queue); updateMineTab(); }
+
+  // 곡마다 내가 고른 키. 혼자('나' 기준) 부를 때의 키라서 '모두' 기준에서는 쓰지 않는다
+  var K = window.Keys || null;
+  var myKeys = K ? K.normalize(load(KEY_MYKEY)) : {};
+  function myKey(song) { return K && !groupMode() ? K.get(myKeys, song.tj) : null; }
+  function setMyKey(song, key) {   // key 가 null 이면 지운다
+    myKeys = key == null ? K.clear(myKeys, song.tj) : K.set(myKeys, song.tj, key);
+    save(KEY_MYKEY, myKeys);
+    if (state.tab === 'fav' && state.mine === 'queue') { render({ noIntro: true }); return; }
+    // 목록을 다시 그리면 펼쳐 둔 자리를 잃으므로 그 곡의 줄만 고친다
+    Array.prototype.forEach.call(document.querySelectorAll('#view .mykey[data-tj="' + song.tj + '"]'), function (el) { paintMyKey(el, song); });
+  }
+  function paintMyKey(el, song) {
+    var k = myKey(song);
+    el.textContent = k == null ? '' : '내 키 ' + keyName(k);
+  }
+  function myKeyLine(song) {
+    var el = h('div', { class: 'mykey', 'data-tj': String(song.tj) });
+    paintMyKey(el, song);
+    return el;
+  }
+  // 고른 키로 부를 때의 옥타브 (-1 · 0 · +1). 음역이나 자료가 없으면 0
+  function myKeyOctave(song, key) { return range && song.high != null ? Fit.judgeAtKey(song, range, key).octave : 0; }
 
   var INTRO = 8;            // 목록을 새로 그릴 때 효과를 넣는 카드 수
   var GROUP_ORDER = ['ok', 'shift', 'challenge'];
@@ -168,6 +192,13 @@
     if (!r) return null;
     return h('span', { class: 'badge ' + r.status, text: Fit.label(r) });
   }
+  // 부를 곡 줄의 딱지: 내가 고른 키가 있으면 권하는 키 대신 그 키
+  function singBadge(song) {
+    var k = myKey(song);
+    if (k == null) return badge(song);
+    var o = myKeyOctave(song, k);
+    return h('span', { class: 'badge mine', text: '내 키 ' + keyName(k) + (o ? ' · 옥타브' + (o < 0 ? '↓' : '↑') : '') });
+  }
   function favButton(song) {
     var b = h('button', { class: 'fav' + (isFav(song.tj) ? ' on' : ''), type: 'button', 'aria-label': '찜', text: isFav(song.tj) ? '♥' : '♡' });
     b.addEventListener('click', function (e) {
@@ -212,7 +243,7 @@
       h('div', { class: 'info' }, [
         h('div', { class: 'title', text: song.title }),
         h('div', { class: 'artist', text: song.artist }),
-        numberRow(song)
+        numberRow(song), myKeyLine(song)
       ]),
       h('div', { class: 'side' }, [badge(song), h('div', { class: 'acts' }, [addButton(song), favButton(song)])])
     ]);
@@ -498,6 +529,8 @@
   // ---------- 부를 곡 ----------
   var confirmClear = false;
   function keyText(song) {
+    var k = myKey(song);
+    if (k != null) { var o = myKeyOctave(song, k); return '내 키 ' + keyName(k) + (o ? ' · 한 옥타브 ' + (o < 0 ? '아래' : '위') : ''); }
     var r = judgeOf(song);
     if (!r || r.status === 'unknown') return '';
     var s;
@@ -540,7 +573,7 @@
             h('div', { class: 'artist', text: song.artist }),
             numberRow(song)
           ]),
-          h('div', { class: 'side' }, [badge(song)])
+          h('div', { class: 'side' }, [singBadge(song)])
         ]),
         h('div', { class: 'qacts' }, [
           h('button', { class: 'btn', type: 'button', 'aria-label': '위로', text: '▲', disabled: i === 0, onclick: function () { rerender(Q.move(queue, e.tj, -1)); } }),
@@ -700,6 +733,8 @@
       c.appendChild(h('h3', { text: '원곡' }));
       c.appendChild(rangeBar(song, 0, true));
       c.appendChild(rangeCaption(song));
+      var pk = plainKeyView(song);
+      if (pk) c.appendChild(pk);
     }
     if (Q) {
       var qb = h('button', { class: 'btn qadd', type: 'button' });
@@ -717,6 +752,31 @@
 
   // ---------- 곡 상세: 키 바꿔 보기 ----------
   function keyName(k) { return k === 0 ? '원키' : (k > 0 ? '+' : '−') + Math.abs(k) + '키'; }
+  // 지금 보고 있는 키(at())를 내 키로 기억하는 단추. 기억한 키와 같으면 지우는 단추가 된다
+  function rememberButton(song, at) {
+    if (!K || groupMode()) return null;
+    var b = h('button', { class: 'btn kkeep', type: 'button' });
+    function look() {
+      var k = myKey(song), on = k === at();
+      b.className = 'btn kkeep' + (on ? ' on' : '');
+      b.textContent = on ? '✓ 내 키로 기억함 · 누르면 지웁니다' : k == null ? '이 키를 내 키로 기억' : '내 키(' + keyName(k) + ')를 ' + keyName(at()) + '로 바꾸기';
+    }
+    b.addEventListener('click', function () { setMyKey(song, myKey(song) === at() ? null : at()); look(); });
+    return { el: b, look: look };
+  }
+  // 음역이나 음역 자료가 없어 맞춰 볼 수 없는 곡: 키만 고른다
+  function plainKeyView(song) {
+    var key = myKey(song) || 0, keep = rememberButton(song, function () { return key; });
+    if (!keep) return null;
+    var minus = h('button', { class: 'btn kstep', type: 'button', 'aria-label': '키 낮추기', text: '−' });
+    var plus = h('button', { class: 'btn kstep', type: 'button', 'aria-label': '키 높이기', text: '+' });
+    var big = h('div', { class: 'kbig', 'aria-live': 'polite' });
+    function sync() { big.textContent = keyName(key); minus.disabled = key <= -K.MAX; plus.disabled = key >= K.MAX; keep.look(); }
+    minus.addEventListener('click', function () { if (key > -K.MAX) { key--; sync(); } });
+    plus.addEventListener('click', function () { if (key < K.MAX) { key++; sync(); } });
+    sync();
+    return h('div', { class: 'kview' }, [h('h3', { text: '내 키' }), h('div', { class: 'kctl' }, [minus, big, plus]), keep.el]);
+  }
   // 곡 막대를 한 번만 만들고, 키를 옮길 때는 스타일만 바꿔 미끄러지게 한다. 원곡 자리는 테두리만 있는 ghost
   function movableBar(song) {
     var wrap = rangeBar(song, 0, true), bar = wrap.firstChild;
@@ -744,7 +804,8 @@
   // 내 음역(혼자) 또는 모두 기준으로, 키를 -6 ~ +6 으로 바꿔 보는 구역. 권하는 키는 바꾸지 않는다
   function keyView(song, r0) {
     var grp = groupMode(), users = grp ? judgeUsers() : null;
-    var key = r0.key, shift = 0;
+    var mine = myKey(song), key = mine == null ? r0.key : mine, shift = 0;
+    var keep = rememberButton(song, function () { return key; });
     var minus = h('button', { class: 'btn kstep', type: 'button', 'aria-label': '키 낮추기', text: '−' });
     var plus = h('button', { class: 'btn kstep', type: 'button', 'aria-label': '키 높이기', text: '+' });
     var big = h('div', { class: 'kbig', 'aria-live': 'polite' });
@@ -760,6 +821,7 @@
       shift = oct * 12 + key;
       var good = j.status === 'ok' || j.status === 'shift';
       big.textContent = keyName(key);
+      if (keep) keep.look();
       minus.disabled = key <= -6; plus.disabled = key >= 6;
       back.style.display = key === r0.key ? 'none' : '';
       mb.place(shift);
@@ -784,7 +846,7 @@
     var box = h('div', { class: 'kview' }, [
       h('h3', { text: '키 바꿔 보기' }),
       h('div', { class: 'kctl' }, [minus, big, plus, back]),
-      mb.wrap, hint, cap, say, mem, lb
+      mb.wrap, hint, cap, say, mem, lb, keep ? keep.el : null
     ]);
     sync();
     return box;
