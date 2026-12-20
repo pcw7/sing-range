@@ -187,46 +187,79 @@
     return h('div', { class: 'rcap', text: lo + ' · ' + hi });
   }
 
-  // ---------- 곡 카드 · 목록 ----------
+  // ---------- 곡 줄 · 목록 ----------
   function badge(song) {
     var r = judgeOf(song);
     if (!r) return null;
     return h('span', { class: 'badge ' + r.status, text: Fit.label(r) });
   }
-  // 부를 곡 줄의 딱지: 내가 고른 키가 있으면 권하는 키 대신 그 키
-  function singBadge(song) {
-    var k = myKey(song);
-    if (k == null) return badge(song);
-    var o = myKeyOctave(song, k);
-    return h('span', { class: 'badge mine', text: '내 키 ' + keyName(k) + (o ? ' · 옥타브' + (o < 0 ? '↓' : '↑') : '') });
+  // 줄 오른쪽의 큰 키 글자. 숫자를 크게, 색만으로 뜻을 전하지 않게 도전 · 옥타브는 아래에 글로 적는다
+  // own: 부를 곡 줄 — 내가 고른 키가 있으면 권하는 키 대신 그 키
+  function keyCell(song, own) {
+    var r = judgeOf(song), k = own ? myKey(song) : null, main, cls, sub = [], o = r ? r.octave : 0;
+    if (k != null) { main = k; cls = 'mine'; sub.push('내 키'); o = myKeyOctave(song, k); }
+    else if (!r) return own ? h('div', { class: 'key' }) : h('div', { class: 'key' }, [myKeyLine(song)]);
+    else {
+      cls = r.status;
+      if (r.status === 'unknown') main = '아직 몰라요';
+      else if (r.status === 'hard') main = '어려움';
+      else { main = r.key; if (r.status === 'challenge') sub.push('도전'); }
+    }
+    if (o) sub.push('옥타브' + (o < 0 ? '↓' : '↑'));
+    var num = typeof main === 'number' && main !== 0;
+    return h('div', { class: 'key ' + cls }, [
+      h('b', { class: num ? '' : 'word' }, num ? [(main > 0 ? '+' : '−') + Math.abs(main), h('small', { text: '키' })] : [main === 0 ? '원키' : main]),
+      sub.length ? h('span', { class: 'sub', text: sub.join(' · ') }) : null,
+      own ? null : myKeyLine(song)
+    ]);
   }
+  // 가수 · 음역. 한 줄에 다 들어가지 않으면 음역이 다음 줄로 내려간다(음 이름은 자르지 않는다)
+  function subLine(song) {
+    var t = null;
+    if (song.high != null) t = h('span', { class: 'rng' }, [song.low != null ? Notes.koShort(song.low) + ' ~ ' : '최고 ', h('b', { style: 'color:' + FX.pitchTint(song.high), text: Notes.koShort(song.high) })]);
+    else if (song.low != null) t = h('span', { class: 'rng', text: '최저 ' + Notes.koShort(song.low) });
+    return h('div', { class: 'subw' }, [h('div', { class: 'subl' }, [h('span', { class: 'artist', text: song.artist }), t])]);
+  }
+  function titleLine(song) {
+    return h('div', { class: 'title' }, [song.title, h('span', { class: 'hot', 'data-hot': String(song.tj), text: isFav(song.tj) ? ' ♥' : '' })]);
+  }
+  // 찜은 곡 상세에만 있다. 목록에는 찜한 곡의 제목 옆에 ♥ 만 보인다
   function favButton(song) {
-    var b = h('button', { class: 'fav' + (isFav(song.tj) ? ' on' : ''), type: 'button', 'aria-label': '찜', text: isFav(song.tj) ? '♥' : '♡' });
-    b.addEventListener('click', function (e) {
-      e.stopPropagation();
-      toggleFav(song.tj);
+    var b = h('button', { type: 'button' });
+    function look() {
+      var on = isFav(song.tj);
+      b.className = 'btn favb' + (on ? ' on' : ''); b.textContent = on ? '♥' : '♡';
+      b.setAttribute('aria-label', on ? '찜에서 빼기' : '찜하기');
+    }
+    look();
+    b.addEventListener('click', function () {
+      toggleFav(song.tj); look();
       var on = isFav(song.tj);
       if (on) { var r = b.getBoundingClientRect(); FX.burst(r.left + r.width / 2, r.top + r.height / 2, { color: '#ff5c8a', count: 22 }); FX.vibrate(10); }
-      // 찜 탭에서 끄면 그 카드가 사라져야 하므로 다시 그리되, 등장 효과는 다시 돌리지 않는다
-      if (state.tab === 'fav' && state.mine === 'fav') render({ noIntro: true });
-      else { b.className = 'fav' + (on ? ' on' : ''); b.textContent = on ? '♥' : '♡'; }
+      if (state.tab === 'fav') { render({ noIntro: true }); return; }
+      eachIn('.hot[data-hot="' + song.tj + '"]', function (el) { el.textContent = on ? ' ♥' : ''; });
     });
     return b;
   }
+  function eachIn(sel, fn) { Array.prototype.forEach.call(document.querySelectorAll('#view ' + sel), fn); }
   // 부를 곡에 담기 ＋ / 담겼으면 ✓ (다시 누르면 뺀다)
   function addButton(song) {
     if (!Q) return null;
-    function look(b) { var on = inQueue(song.tj); b.className = 'addq' + (on ? ' on' : ''); b.textContent = on ? '✓' : '＋'; b.setAttribute('aria-label', on ? '부를 곡에서 빼기' : '부를 곡에 담기'); }
-    var b = h('button', { type: 'button' });
-    look(b);
+    var b = h('button', { type: 'button', 'data-add': String(song.tj) });
+    paintAdd(b, song.tj);
     b.addEventListener('click', function (e) {
       e.stopPropagation();
       toggleQueue(song.tj);
       var on = inQueue(song.tj);
       if (on) { var r = b.getBoundingClientRect(); FX.burst(r.left + r.width / 2, r.top + r.height / 2, { color: '#3ddc97', count: 22 }); FX.vibrate(10); }
-      if (state.tab === 'fav' && state.mine === 'queue') render({ noIntro: true }); else look(b);
+      if (state.tab === 'fav' && state.mine === 'queue') render({ noIntro: true }); else paintAdd(b, song.tj);
     });
     return b;
+  }
+  function paintAdd(b, tj) {
+    var on = inQueue(tj);
+    b.className = 'addq' + (on ? ' on' : ''); b.textContent = on ? '✓' : '＋';
+    b.setAttribute('aria-label', on ? '부를 곡에서 빼기' : '부를 곡에 담기');
   }
   function toggleQueue(tj) { setQueue(inQueue(tj) ? Q.remove(queue, tj) : Q.add(queue, tj)); }
   function toggleFav(tj) {
@@ -245,16 +278,12 @@
     return h('div', { class: 'move ' + (move > 0 ? 'up' : 'down'), 'aria-label': Math.abs(move) + (move > 0 ? '계단 오름' : '계단 내림'), text: (move > 0 ? '▲' : '▼') + Math.abs(move) });
   }
   function card(song, rank, move) {
-    var head = h('div', { class: 'head' }, [
+    var c = h('div', { class: 'card', role: 'button', tabindex: '0' }, [
       rank != null ? h('div', { class: 'rank' }, [String(rank), moveTag(move)]) : null,
-      h('div', { class: 'info' }, [
-        h('div', { class: 'title', text: song.title }),
-        h('div', { class: 'artist', text: song.artist }),
-        numberRow(song), myKeyLine(song)
-      ]),
-      h('div', { class: 'side' }, [badge(song), h('div', { class: 'acts' }, [addButton(song), favButton(song)])])
+      window.Cover.make(song, 48),
+      h('div', { class: 'info' }, [titleLine(song), subLine(song), numberRow(song)]),
+      keyCell(song), addButton(song)
     ]);
-    var c = h('div', { class: 'card', role: 'button', tabindex: '0' }, [head, rangeBar(song, 0, false), rangeCaption(song)]);
     c.addEventListener('click', function () { openDetail(song, c.getBoundingClientRect()); });
     c.addEventListener('keydown', function (e) { if (e.key === 'Enter') openDetail(song, c.getBoundingClientRect()); });
     return c;
@@ -488,9 +517,10 @@
       '내 음역에 맞는 곡만'
     ]);
     if (state.chartOnlyFit && !range) t.appendChild(h('span', { text: ' (음역을 먼저 정해 주세요)' }));
-    v.appendChild(t);
+    var top = h('div', { class: 'chart-top' }, [t]);
+    v.appendChild(top);
     var prev = DATA.chart && DATA.chart.prev, moves = (prev && DATA.chart.moves && DATA.chart.moves[state.chartGenre]) || null;
-    if (moves) v.appendChild(h('div', { class: 'chart-prev', text: Number(prev.from.slice(5, 7)) + '월과 비교 · NEW 는 100위 안에 새로 진입' }));
+    if (moves) top.appendChild(h('div', { class: 'chart-prev', text: Number(prev.from.slice(5, 7)) + '월과 비교 · NEW 새 진입' }));
     var items = [];
     (RANKS[state.chartGenre] || []).forEach(function (tj, i) {
       var s = BY_TJ[tj];
@@ -532,7 +562,7 @@
   }
   function favList(v) {
     var items = favs.map(function (tj) { return BY_TJ[tj]; }).filter(Boolean).map(function (s) { return { song: s }; });
-    appendList(v, items, '찜한 곡이 없어요. 곡 카드의 ♡ 를 눌러 보세요.');
+    appendList(v, items, '찜한 곡이 없어요. 곡을 열어 ♡ 를 눌러 보세요.');
   }
 
   // ---------- 부를 곡 ----------
@@ -590,15 +620,10 @@
       var song = BY_TJ[e.tj];
       var rerender = function (q) { setQueue(q); render({ noIntro: true }); };
       var c = h('div', { class: 'card qrow' + (e.done ? ' done' : '') }, [
-        h('div', { class: 'head' }, [
-          h('div', { class: 'rank', text: String(i + 1) }),
-          h('div', { class: 'info' }, [
-            h('div', { class: 'title', text: song.title }),
-            h('div', { class: 'artist', text: song.artist }),
-            numberRow(song)
-          ]),
-          h('div', { class: 'side' }, [singBadge(song)])
-        ]),
+        h('div', { class: 'rank', text: String(i + 1) }),
+        window.Cover.make(song, 48),
+        h('div', { class: 'info' }, [titleLine(song), subLine(song), numberRow(song)]),
+        keyCell(song, true),
         h('div', { class: 'qacts' }, [
           h('button', { class: 'btn', type: 'button', 'aria-label': '위로', text: '▲', disabled: i === 0, onclick: function () { rerender(Q.move(queue, e.tj, -1)); } }),
           h('button', { class: 'btn', type: 'button', 'aria-label': '아래로', text: '▼', disabled: i === list.length - 1, onclick: function () { rerender(Q.move(queue, e.tj, 1)); } }),
@@ -648,16 +673,15 @@
       if (la && la.animate) la.animate([{ transform: 'translateX(' + (opts.slide * 48) + 'px)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 220, easing: 'cubic-bezier(.2,.7,.2,1)' });
     }
   }
-  // 새로 그린 목록의 처음 몇 장: 20ms 간격으로 떠오르고, 곡 막대는 왼쪽에서 자란다
+  // 새로 그린 목록의 처음 몇 줄: 20ms 간격으로 떠오르고, 표지의 결은 낮은 음부터 위로 켜진다
   function playIntro() {
     var cards = introCards; introCards = [];
     if (!cards.length || !FX.enabled() || !cards[0].animate) return;
     cards.forEach(function (c, i) {
       var ease = 'cubic-bezier(.2,.7,.2,1)';
       c.animate([{ opacity: 0, transform: 'translateY(14px)' }, { opacity: 1, transform: 'none' }], { duration: 250, delay: i * 20, easing: ease, fill: 'backwards' });
-      Array.prototype.forEach.call(c.querySelectorAll('.rbar .song, .rbar .tail, .rbar .mark'), function (el) {
-        el.animate([{ clipPath: 'inset(0 100% 0 0)' }, { clipPath: 'inset(0 0 0 0)' }], { duration: 350, delay: i * 20, easing: ease, fill: 'backwards' });
-      });
+      var on = c.querySelector('.cv-on');
+      if (on) on.animate([{ clipPath: 'inset(100% 0 0 0)' }, { clipPath: 'inset(0 0 0 0)' }], { duration: 420, delay: 60 + i * 20, easing: ease, fill: 'backwards' });
     });
   }
   function updateHeader() {
@@ -751,6 +775,19 @@
     if (window.Remote && window.Remote.open) {
       c.appendChild(h('button', { class: 'btn primary', type: 'button', style: 'width:100%;margin-top:6px', text: SHOW_NO ? '번호 크게 보기' : '크게 보기', onclick: function () { openRemote([{ tj: song.tj, done: inQueue(song.tj) && queue[Q.indexOf(queue, song.tj)].done }], 0); } }));
     }
+    var acts = h('div', { class: 'dacts' }, [favButton(song)]);
+    if (Q) {
+      var qb = h('button', { class: 'btn qadd', type: 'button' });
+      var qlook = function () { qb.textContent = inQueue(song.tj) ? '✓ 부를 곡에 담김 · 누르면 뺍니다' : '＋ 부를 곡에 담기'; };
+      qb.addEventListener('click', function () {
+        toggleQueue(song.tj); qlook();
+        if (state.tab === 'fav' && state.mine === 'queue') render({ noIntro: true });
+        else eachIn('.addq[data-add="' + song.tj + '"]', function (el) { paintAdd(el, song.tj); });
+      });
+      qlook();
+      acts.appendChild(qb);
+    }
+    c.appendChild(acts);
     var kv = (range && r && r.status !== 'unknown' && song.high != null) ? keyView(song, r) : null;
     if (kv) c.appendChild(kv);
     else {
@@ -759,13 +796,6 @@
       c.appendChild(rangeCaption(song));
       var pk = plainKeyView(song);
       if (pk) c.appendChild(pk);
-    }
-    if (Q) {
-      var qb = h('button', { class: 'btn qadd', type: 'button' });
-      var qlook = function () { qb.textContent = inQueue(song.tj) ? '✓ 부를 곡에 담김 · 누르면 뺍니다' : '＋ 부를 곡에 담기'; };
-      qb.addEventListener('click', function () { toggleQueue(song.tj); qlook(); if (state.tab === 'fav' && state.mine === 'queue') render({ noIntro: true }); });
-      qlook();
-      c.appendChild(qb);
     }
     if (window.Find) {
       var finder = function (url, text) { return h('a', { class: 'link', href: url, target: '_blank', rel: 'noopener', text: text }); };
