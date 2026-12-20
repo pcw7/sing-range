@@ -42,6 +42,9 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .card { position: relative; background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 12px; margin-bottom: 8px; cursor: pointer; }
 .card .head { display: flex; gap: 8px; align-items: flex-start; }
 .card .rank { flex: none; width: 28px; font-weight: 700; color: var(--dim); font-variant-numeric: tabular-nums; text-align: center; padding-top: 1px; }
+.card .rank .move { margin-top: 3px; font-size: 10px; line-height: 1.2; white-space: nowrap; }
+.move.up { color: var(--fav); } .move.down { color: var(--dim); } .move.new { color: var(--ok); letter-spacing: .02em; }
+.chart-prev { color: var(--dim); font-size: 12px; margin: 0 4px 8px; }
 .card .info { flex: 1; min-width: 0; }
 .card .title { font-weight: 700; overflow-wrap: anywhere; }
 .card .artist { color: var(--dim); font-size: 13px; overflow-wrap: anywhere; }
