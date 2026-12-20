@@ -46,8 +46,30 @@ function run(i) {
       if (q('.card svg.cv').length !== q('.card').length) errs.push('표지가 없는 줄이 있음');
       if (c.range) {
         tabs[0].click();
-        q('.group-pick .chip').forEach(function (b, k) { var ms = timed(function () { q('.group-pick .chip')[k].click(); }); line.push('묶음' + k + ' ' + ms + 'ms'); });
-        line.push('묶음 글: ' + q('.group-pick .chip').map(function (b) { return b.textContent; }).join(' '));
+        q('.group-pick button').forEach(function (b, k) { var ms = timed(function () { q('.group-pick button')[k].click(); }); line.push('묶음' + k + ' ' + ms + 'ms'); });
+        line.push('묶음 글: ' + q('.group-pick button').map(function (b) { return b.textContent; }).join(' '));
+        // 지금 부를 곡: 다음 곡 · 끌어서 넘기기 · 담기(목록의 같은 곡도 함께) · 눌러서 상세
+        var heroT = function () { return d.querySelector('.hero-t').textContent; }, hb = d.querySelector('.hero'), t0 = heroT();
+        var drag = function (dx) {
+          [['pointerdown', 0], ['pointermove', dx / 2], ['pointermove', dx], ['pointerup', dx]].forEach(function (e) { hb.dispatchEvent(new w.PointerEvent(e[0], { bubbles: true, clientX: 200 + e[1], clientY: 100, pointerId: 1 })); });
+          hb.dispatchEvent(new w.MouseEvent('click', { bubbles: true }));
+        };
+        d.querySelector('.hero-next').click();
+        var t1 = heroT(); if (t1 === t0) throw new Error('다음 곡이 바뀌지 않음');
+        drag(80); if (heroT() !== t0) throw new Error('오른쪽으로 끌어도 앞 곡으로 가지 않음');
+        drag(-80); if (heroT() !== t1) throw new Error('왼쪽으로 끌어도 다음 곡으로 가지 않음');
+        drag(-20); if (heroT() !== t1) throw new Error('조금만 끌었는데 곡이 바뀜');
+        if (d.querySelector('.sheet')) throw new Error('끌었는데 상세가 열림');
+        var tj = d.querySelector('.hero-add').getAttribute('data-add'), twin = function () { return q('.addq[data-add="' + tj + '"]')[0]; };
+        d.querySelector('.hero-add').click();
+        if (!/담았어요/.test(d.querySelector('.hero-add').textContent) || (twin() && twin().textContent !== '✓')) throw new Error('담은 표시가 어긋남');
+        if (d.querySelector('.tabs .cnt').textContent !== '1') throw new Error('내 곡의 수가 다름');
+        if (twin()) twin().click(); else d.querySelector('.hero-add').click();
+        if (/담았어요/.test(d.querySelector('.hero-add').textContent) || d.querySelector('.tabs .cnt').textContent !== '') throw new Error('뺀 표시가 어긋남');
+        d.querySelector('.hero-t').click();
+        if ((d.querySelector('.sheet h2') || {}).textContent !== t1) throw new Error('무대의 곡이 열리지 않음');
+        d.querySelector('.sheet .close').click();
+        line.push('무대 ' + t0 + ' → ' + t1);
         tabs[2].click();
         var up = q('.spr-btn')[1];
         if (!up) throw new Error('나선이 없음');
