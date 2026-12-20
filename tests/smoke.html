@@ -117,6 +117,14 @@ function run(i) {
         if (/담았어요/.test(d.querySelector('.hero-add').textContent) || d.querySelector('.tabs .cnt').textContent !== '') throw new Error('뺀 표시가 어긋남');
         d.querySelector('.hero-t').click();
         if ((d.querySelector('.sheet h2') || {}).textContent !== t1) throw new Error('무대의 곡이 열리지 않음');
+        // 상세는 늘 원키로 열리고, 권하는 방법은 눌렀을 때만 보인다(한 번 더 누르면 원키로)
+        var kb0 = function () { return d.querySelector('.sheet .kbig').textContent; }, hi0 = d.querySelector('.sheet .ntile[data-n=high] b').textContent, sg = d.querySelector('.sheet .ksug');
+        if (kb0() !== '원키' || q('.sheet .kacts .btn').some(function (b) { return b.style.display !== 'none'; })) throw new Error('상세가 원키로 열리지 않음: ' + kb0());
+        if (!sg) throw new Error('권하는 방법이 없음');
+        sg.click();
+        if (sg.getAttribute('aria-pressed') !== 'true' || d.querySelector('.sheet .ntile[data-n=high] small:last-child').textContent.indexOf('원곡 ' + hi0) < 0) throw new Error('권하는 방법을 눌러도 바뀌지 않음');
+        sg.click(); if (kb0() !== '원키' || d.querySelector('.sheet .ntile[data-n=high] b').textContent !== hi0) throw new Error('원키로 돌아오지 않음');
+        q('.sheet .kstep')[0].click(); d.querySelector('.sheet .kback').click(); if (kb0() !== '원키') throw new Error("'원키로' 가 듣지 않음");
         d.querySelector('.sheet .close').click();
         line.push('무대 ' + t0 + ' → ' + t1);
         tabs[2].click();
@@ -151,6 +159,7 @@ function run(i) {
       if (keep) {
         // 무대를 두 반음만큼 끌면 키가 두 개 바뀌고, 되돌려 끌면 돌아온다
         var tw = d.querySelector('.sheet .tw'), px = tw.getBoundingClientRect().height / 55, kb = function () { return d.querySelector('.sheet .kbig').textContent; }, k0 = kb();
+        if (k0 !== '원키') throw new Error('상세가 원키로 열리지 않음: ' + k0);
         var num = function (s) { return s === '원키' ? 0 : parseInt(s.replace('−', '-').replace('+', ''), 10); };
         var sgn = num(k0) > 0 ? 1 : -1, pull = function (dy) {
           [['pointerdown', 0], ['pointermove', dy / 2], ['pointermove', dy], ['pointerup', dy]].forEach(function (e) { tw.dispatchEvent(new w.PointerEvent(e[0], { bubbles: true, clientX: 180, clientY: 250 + e[1], pointerId: 1 })); });
@@ -164,7 +173,12 @@ function run(i) {
         var want = '내 키 ' + d.querySelector('.sheet .kbig').textContent;
         keep.click();
         var same = function (got, where) { if (String(got).indexOf(want) !== 0) throw new Error(where + '의 내 키: ' + got + ' (바라는 값 ' + want + ')'); };
-        var ownKey = function () { var b = d.querySelector('.qrow .key.mine > b'); return b ? '내 키 ' + b.textContent : '없음'; };
+        var ownKey = function () { var b = d.querySelector('.qrow .mykey'); return b && b.textContent || '없음'; };
+        // 상세에서 내 키는 단추로만 남는다(지금 보는 키와 같으면 기억 단추가 켜진 모양)
+        var inSheet = function () {
+          var km = d.querySelector('.sheet .kmine'), kk = d.querySelector('.sheet .kkeep');
+          return km.style.display !== 'none' ? km.textContent : kk.style.display !== 'none' && / on$/.test(kk.className) ? '내 키 ' + kb0s() : '없음';
+        }, kb0s = function () { return d.querySelector('.sheet .kbig').textContent; };
         same(q('.card .mykey')[0].textContent, '곡 줄');
         d.querySelector('.sheet .close').click();
         q('.card .addq')[0].click(); q('.card .addq')[1].click();
@@ -195,16 +209,17 @@ function run(i) {
         w.Remote.close();
         same(ownKey(), '키를 고친 뒤 부를 곡');
         q('.qrow')[0].click();
-        if ('내 키 ' + d.querySelector('.sheet .kbig').textContent !== want) throw new Error('상세의 키가 다름');
+        if (kb0s() !== '원키' || inSheet() !== want) throw new Error('다시 연 상세: ' + kb0s() + ' · ' + inSheet() + ' (바라는 값 원키 · ' + want + ')');
         q('.sheet .btn.primary')[0].click();
         d.querySelector('.rm-kclear').click();
         if (d.querySelector('.rm-key.mine')) throw new Error('내 키가 지워지지 않음');
-        if (d.querySelector('.sheet .kkeep').className.indexOf(' on') >= 0) throw new Error('뒤의 상세가 지운 것을 모름');
+        if (inSheet() !== '없음') throw new Error('뒤의 상세가 지운 것을 모름');
         (dn ? q('.rm-kstep')[0] : q('.rm-kstep')[1]).click();
-        if (d.querySelector('.sheet .kkeep').className.indexOf(' on') < 0) throw new Error('뒤의 상세가 새 키를 모름');
+        if (inSheet() !== rk()) throw new Error('뒤의 상세가 새 키를 모름: ' + inSheet());
         w.Remote.close();
+        if (d.querySelector('.sheet .kmine').style.display !== 'none') d.querySelector('.sheet .kmine').click();
         d.querySelector('.sheet .kkeep').click();
-        if (d.querySelector('.qrow .key.mine')) throw new Error('내 키를 지웠는데 딱지가 남음');
+        if (ownKey() !== '없음') throw new Error('내 키를 지웠는데 딱지가 남음');
         line.push(want);
       }
       d.querySelector('.sheet .close').click();

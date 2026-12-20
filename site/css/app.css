@@ -62,13 +62,11 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .subl > span::before { content: "·"; position: absolute; left: 4px; }
 .subl .artist { min-width: 0; max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
 .subl .rng b { font-weight: 600; }
-.key { flex: none; max-width: 84px; text-align: right; font-size: var(--f1); line-height: 1.25; color: var(--dim); word-break: keep-all; }
+.key { flex: none; max-width: 100px; text-align: right; font-size: var(--f1); line-height: 1.3; color: var(--dim); word-break: keep-all; }
 .key > b { display: block; font-size: var(--f4); font-weight: 800; line-height: 1.15; letter-spacing: -.02em; font-variant-numeric: tabular-nums; white-space: nowrap; }
-.key > b small { font-size: var(--f2); font-weight: 700; margin-left: 1px; } .key > b.word { font-size: var(--f3); }
-.key .sub { display: block; }
-.key.ok > b { color: var(--ok); } .key.shift > b { color: var(--shift); } .key.challenge > b { color: var(--challenge); } .key.mine > b { color: var(--user); }
-.key.hard > b { color: var(--hard); font-size: var(--f2); } .key.unknown > b { color: var(--dim); font-size: var(--f2); font-weight: 500; letter-spacing: 0; }
-.key .mykey { color: var(--user); font-weight: 700; } .mykey:empty { display: none; }
+.key > b small { font-size: var(--f1); font-weight: 400; letter-spacing: 0; color: var(--dim); } .key > b.none { color: var(--dim); font-size: var(--f2); font-weight: 500; letter-spacing: 0; }
+.key .sub { display: block; } .sub.ok { color: var(--ok); } .sub.shift { color: var(--shift); } .sub.challenge { color: var(--challenge); } .sub.hard { color: var(--hard); }
+.key .mykey { color: var(--user); font-weight: 700; } .mykey:empty { display: none; } .mykey:not(:empty) + .sub { display: none; }
 .card .tj { margin-top: 3px; line-height: 0; display: flex; align-items: center; gap: 5px; }
 .card .tj .tjlab { color: var(--dim); font-size: var(--f1); font-weight: 700; line-height: 1; letter-spacing: .04em; }
 
@@ -154,7 +152,7 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .btn.listen { flex: none; min-width: 44px; padding: 0 4px; background: none; font-size: var(--f2); color: var(--user); }
 
 /* 부를 곡 담기 · 내 곡 탭 */
-.addq { flex: none; width: 44px; min-height: 48px; margin: -2px 0; border: 0; background: none; font-size: var(--f4); color: var(--dim); }
+.addq { flex: none; width: 44px; min-height: 48px; margin: -2px 0 -2px -10px; border: 0; background: none; font-size: var(--f4); color: var(--dim); }
 .addq.on { color: var(--ok); font-weight: 700; }
 .group-pick.mine-pick { margin: 0 0 8px; }
 .qbar { display: flex; align-items: center; gap: 10px; min-height: 48px; margin-bottom: 4px; } .qbar > :first-child { flex: 1; min-width: 0; margin: 0; } .qedit { padding: 0 4px 0 8px; } .qedit.on { color: var(--user); font-weight: 700; }
@@ -162,7 +160,7 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .qrow.done .title { text-decoration: line-through; }
 .qrow.edit { cursor: default; } .qrow.edit .key { display: none; }
 /* 불렀어요: 44px 안에 28px 동그라미 */
-.qdone { flex: none; display: flex; align-items: center; justify-content: center; width: 44px; height: 48px; padding: 0; border: 0; background: none; color: var(--dim); }
+.qdone { flex: none; display: flex; align-items: center; justify-content: center; width: 44px; height: 48px; margin-left: -6px; padding: 0; border: 0; background: none; color: var(--dim); }
 .qdone svg { width: 28px; height: 28px; padding: 5px; border-radius: 50%; box-shadow: inset 0 0 0 1.5px #555765; fill: none; stroke: currentColor; stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; }
 .qdone.on svg { background: var(--ok); box-shadow: none; stroke: var(--on-accent); }
 .qact { flex: none; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 50%; background: var(--btn); } .qact:disabled { opacity: .3; } .qrow.edit .qact { margin-left: -2px; } .qact.qout { background: none; color: var(--dim); }
@@ -273,7 +271,8 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .ntiles { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 .ntile { display: flex; align-items: center; justify-content: space-between; gap: 6px; min-height: 62px; padding: 6px 12px; border: 0; border-radius: 12px; background: var(--card); text-align: left; }
 .ntile b { display: block; font-size: var(--f4); line-height: 1.25; } .ntile small { display: block; color: var(--dim); font-size: var(--f1); line-height: 1.35; } .ntile i { color: var(--dim); font-size: var(--f2); font-style: normal; }
-.kacts { display: flex; gap: 8px; margin-top: 8px; } .kacts .btn { flex: 1 1 auto; min-width: 0; padding: 0 8px; font-size: var(--f2); } .kacts .kback { flex: 0 0 auto; padding: 0 12px; color: var(--user); }
+.kacts { display: flex; gap: 8px; margin-top: 8px; } .kacts .btn { flex: 1 1 auto; min-width: 0; padding: 0 8px; font-size: var(--f2); } .kacts .kback { flex: 0 0 auto; padding: 0 14px; } .kacts .kmine { color: var(--user); }
+.ksug { display: block; width: 100%; margin: -2px 0 10px; padding: 0 8px; font-weight: 700; } .ksug.ok { color: var(--ok); } .ksug.shift { color: var(--shift); } .ksug.challenge { color: var(--challenge); } .ksug.on { border-color: currentColor; box-shadow: none; }
 .fold { border-bottom: 1px solid var(--line); } .song-body .fold:first-of-type { margin-top: 10px; }
 .fold summary { display: flex; align-items: center; justify-content: space-between; min-height: 48px; padding: 0 4px; font-size: var(--f3); cursor: pointer; list-style: none; }
 .fold summary::-webkit-details-marker { display: none; }
@@ -283,6 +282,7 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .dbar { position: sticky; bottom: 0; z-index: 4; display: flex; gap: 8px; padding: 10px 14px calc(12px + env(safe-area-inset-bottom)); background: #15161c; }
 .dbar .btn { min-height: 48px; } .dbar .favb { flex: none; width: 52px; padding: 0; font-size: var(--f4); } .favb.on { color: var(--fav); }
 .dbar .qadd { flex: 1; padding: 0 8px; font-weight: 700; } .dbar .qadd.on { border-color: var(--ok); color: var(--ok); box-shadow: none; } .dbar .primary { flex: 1.4; padding: 0 8px; }
+.tw-name h2.long { font-size: var(--f4); line-height: 1.25; }
 @media (max-height: 640px) { .tw { height: 34vh; min-height: 190px; } .tw-name h2 { font-size: var(--f4); -webkit-line-clamp: 1; } .kctl { padding-top: 6px; } }
 
 /* ---- 첫 방문 건반 ---- */
