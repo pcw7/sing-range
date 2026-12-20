@@ -22,7 +22,9 @@
     delete r[String(tj)];
     return r;
   }
-  var Keys = { MAX: MAX, normalize: normalize, get: get, set: set, clear: clear };
+  // 한 칸 옮긴 키. 끝(-6 · +6)에서는 그대로
+  function step(key, dir) { return Math.max(-MAX, Math.min(MAX, key + (dir < 0 ? -1 : 1))); }
+  var Keys = { MAX: MAX, normalize: normalize, get: get, set: set, clear: clear, step: step };
   if (typeof window !== 'undefined') window.Keys = Keys;
   if (typeof module !== 'undefined') module.exports = Keys;
 })();

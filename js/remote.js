@@ -91,7 +91,7 @@
   function open(o) {
     o = o || {};
     var items = (o.items || []).map(function (it) {
-      return { tj: it.tj, title: it.title || '', artist: it.artist || '', keyText: it.keyText || '', color: it.color || '#c9cbd6', done: !!it.done };
+      return { tj: it.tj, title: it.title || '', artist: it.artist || '', keyText: it.keyText || '', color: it.color || '#c9cbd6', done: !!it.done, down: it.down !== false, up: it.up !== false, mine: !!it.mine };
     });
     if (!items.length) return;
     close(true);
@@ -159,10 +159,23 @@
     e.ledBox = h('div', 'rm-led');
     e.tjrow.appendChild(e.ledBox);
     e.key = h('div', 'rm-key');
+    e.key.setAttribute('aria-live', 'polite');
+    if (S.o.onKey) {   // 부르면서 키를 고친다: [−] [안내 또는 지우기] [+]
+      e.keyrow = h('div', 'rm-keyrow');
+      e.down = btn('rm-kstep', '−', function () { stepKey(-1); });
+      e.down.setAttribute('aria-label', '키 낮추기');
+      e.up = btn('rm-kstep', '+', function () { stepKey(1); });
+      e.up.setAttribute('aria-label', '키 높이기');
+      e.khelp = h('div', 'rm-khelp', '키를 바꾸면 내 키로 기억해요');
+      e.kclear = btn('rm-kclear', '내 키 지우기', function () { stepKey(0); });
+      e.keyrow.appendChild(e.down); e.keyrow.appendChild(e.khelp); e.keyrow.appendChild(e.kclear); e.keyrow.appendChild(e.up);
+    }
     e.title = h('div', 'rm-title');
     e.artist = h('div', 'rm-artist');
     if (S.showNo) e.main.appendChild(e.tjrow);
-    e.main.appendChild(e.key); e.main.appendChild(e.title); e.main.appendChild(e.artist);
+    e.main.appendChild(e.key);
+    if (e.keyrow) e.main.appendChild(e.keyrow);
+    e.main.appendChild(e.title); e.main.appendChild(e.artist);
     e.fin = h('div', 'rm-fin');
     e.fin.appendChild(h('div', 'rm-finbig', '다 불렀어요'));
     e.fin.appendChild(h('div', 'rm-finsub', '오늘 부를 곡을 모두 불렀어요.'));
@@ -200,13 +213,31 @@
     e.prev.style.display = n < 2 ? 'none' : '';
     e.prev.disabled = S.idx === 0;
     e.count.textContent = n < 2 ? '' : (S.idx + 1) + ' / ' + n;
-    e.key.textContent = it.keyText;
-    e.key.style.display = it.keyText ? '' : 'none';
+    showKey();
     e.title.textContent = it.title;
     e.artist.textContent = it.artist;
     e.main.classList.toggle('is-done', it.done);
     e.done.textContent = it.done ? '불렀어요 · 되돌리기' : (n < 2 ? '불렀어요' : '불렀어요 · 다음 ▶');
     drawLed(roll);
+  }
+
+  function showKey() {
+    var e = S.els, it = S.items[S.idx];
+    e.key.textContent = it.keyText;
+    e.key.style.display = it.keyText ? '' : 'none';
+    if (!e.keyrow) return;
+    e.down.disabled = !it.down; e.up.disabled = !it.up;
+    e.khelp.style.display = it.mine ? 'none' : '';
+    e.kclear.style.display = it.mine ? '' : 'none';
+  }
+  // dir: -1 낮추기, +1 높이기, 0 내 키 지우기. 새 값은 onKey 가 정해 돌려준다
+  function stepKey(dir) {
+    if (!S || S.finished) return;
+    var it = S.items[S.idx], r = S.o.onKey(it.tj, dir);
+    if (!r || !S) return;
+    it.keyText = r.keyText || ''; it.down = r.down !== false; it.up = r.up !== false; it.mine = !!r.mine;
+    if (G.FX && G.FX.vibrate) G.FX.vibrate(8);
+    showKey();
   }
 
   function go(d) {
