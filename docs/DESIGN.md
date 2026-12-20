@@ -1,16 +1,21 @@
-# 디자인 규칙 (동적 디자인 1단계)
+# 디자인 규칙
 
 방향과 계획은 ROADMAP.md. 이 문서는 지금 코드에 들어간 규칙만 적는다.
 
 ## 색
 - 항상 어두운 무대. `:root` 변수(app.css): `--bg --card --text --dim --line --user(네온 보라) --fav`, 판정색 `--ok --shift --challenge --hard`.
-- 카드 = 1px 선(`--line`), 선택 칩 = `--neon`(윤곽 + 옅은 빛), 위쪽 배경 빛 = `body::before`.
+- 목록은 카드가 아니라 테두리 없는 줄이다(`.card`). 표지와 키 글자가 줄을 구별한다. 선택 칩 = `--neon`(윤곽 + 옅은 빛), 위쪽 배경 빛 = `body::before`.
 - **색은 음높이다.** 색 띠 `--band`: MIDI 36 `#3d5afe` 0% → `#8b5cf6` 35% → `#ec4899` 65% → 84 `#ff9f43` 100%.
   JS 쪽은 `FX.pitchColor(midi)`(같은 값, 범위 밖은 양끝), `FX.pitchTint(midi)`(흰색 35% 섞은 글자색).
 - 곡 막대는 막대 전체 길이의 `--band` 를 창으로 들여다본다(`bandStyle`) — 위치가 곧 색. 내 음역 띠는 중립(반투명 흰색 + 양 끝 선).
 
 ## 시간 값 (CSS 변수 `--t-fast .22s`, `--t-mid .28s`, `--ease`)
-- 묶음 슬라이드 220ms · 카드→상세 280ms · 목록 카드 250ms(20ms 간격, 처음 8장) · 곡 막대 350ms · 카운트업 400ms · LED 굴리기 500ms · 진동 10ms.
+- 묶음 슬라이드 220ms · 카드→상세 280ms · 목록 카드 250ms(20ms 간격, 처음 8장) · 표지의 결 420ms(낮은 음부터 위로 켜짐, clip-path) · 카운트업 400ms · LED 굴리기 500ms · 진동 10ms.
+
+## 소리 결 표지 (`site/js/cover.js`, 전역 `Cover`)
+- `make(song, size)` → SVG. 도형은 둘 이하(`.cv-off` 바탕 결, `.cv-on` 켜진 결). 색 띠는 문서에 한 번 넣은 그라데이션(`#cv`, 흐려지는 것 `#cv0`~`#cv11`)을 함께 쓴다.
+- 켜진 높이와 색 = 자료, 줄의 길이 = `제목|가수` 로 만든 무늬. 소리의 모양인 것처럼 설명하지 않는다.
+- 시험용: `_widths _lit _path`(tests/cover_tests.js).
 
 ## FX 모듈 (`site/js/fx.js`, 전역 `FX`, Node 에서는 require)
 - `pitchColor(m)` `pitchTint(m)` — 색.

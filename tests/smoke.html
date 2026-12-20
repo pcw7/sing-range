@@ -43,6 +43,7 @@ function run(i) {
         if (q('.card .move').length !== wantMv) errs.push('순위 변화 표시 ' + q('.card .move').length + '개 (바라는 값 ' + wantMv + ')');
         q('.card .rank').forEach(function (r) { if (r.scrollWidth > r.clientWidth + 1) errs.push('순위 칸 넘침: ' + r.textContent); });
       }
+      if (q('.card svg.cv').length !== q('.card').length) errs.push('표지가 없는 줄이 있음');
       if (c.range) {
         tabs[0].click();
         q('.group-pick .chip').forEach(function (b, k) { var ms = timed(function () { q('.group-pick .chip')[k].click(); }); line.push('묶음' + k + ' ' + ms + 'ms'); });
@@ -66,6 +67,11 @@ function run(i) {
         if (!d.querySelector('.rm') || d.querySelector('.rm-keyrow')) throw new Error("'모두' 기준의 크게 보기에 키 단추가 있음");
         w.Remote.close();
       }
+      // 찜은 상세에서만: 켜면 목록의 제목 옆에 ♥, 끄면 사라진다
+      var fb = d.querySelector('.sheet .favb'), hot = q('.card .hot')[0];
+      if (!fb || q('.card .favb').length) throw new Error('찜 단추의 자리가 다름');
+      fb.click(); if (hot.textContent !== ' ♥') throw new Error('찜한 표시가 목록에 없음');
+      fb.click(); if (hot.textContent !== '') throw new Error('찜을 껐는데 표시가 남음');
       if (q('.sheet .finders a').length !== 2) throw new Error('번호 찾기 단추가 없음');
       // 내 키: 키를 하나 올려 기억하고 → 카드 · 부를 곡 · 크게 보기에 나오는지 ('모두' 기준에서는 단추가 없어야 한다)
       var keep = d.querySelector('.sheet .kkeep'), all = !!c.party;
@@ -75,12 +81,13 @@ function run(i) {
         var want = '내 키 ' + d.querySelector('.sheet .kbig').textContent;
         keep.click();
         var same = function (got, where) { if (String(got).indexOf(want) !== 0) throw new Error(where + '의 내 키: ' + got + ' (바라는 값 ' + want + ')'); };
-        same(q('.card .mykey')[0].textContent, '카드');
+        var ownKey = function () { var b = d.querySelector('.qrow .key.mine > b'); return b ? '내 키 ' + b.textContent : '없음'; };
+        same(q('.card .mykey')[0].textContent, '곡 줄');
         d.querySelector('.sheet .close').click();
         q('.card .addq')[0].click();
         tabs[4].click();
         q('.mine-pick .chip')[0].click();
-        same((d.querySelector('.qrow .badge') || {}).textContent, '부를 곡');
+        same(ownKey(), '부를 곡');
         d.querySelector('.qgo').click();
         same((d.querySelector('.rm-key') || {}).textContent, '크게 보기');
         // 크게 보기에서 한 키 내렸다가 → 목록의 딱지 · 저장 · 상세의 키가 따라오는지
@@ -89,7 +96,7 @@ function run(i) {
         want = d.querySelector('.rm-key').textContent.replace(/ · .*/, '');
         if (want.indexOf('내 키 ') !== 0) throw new Error('크게 보기에서 키가 바뀌지 않음: ' + want);
         w.Remote.close();
-        same((d.querySelector('.qrow .badge') || {}).textContent, '키를 고친 뒤 부를 곡');
+        same(ownKey(), '키를 고친 뒤 부를 곡');
         q('.qrow')[0].click();
         if ('내 키 ' + d.querySelector('.sheet .kbig').textContent !== want) throw new Error('상세의 키가 다름');
         q('.sheet .btn.primary')[0].click();
@@ -100,7 +107,7 @@ function run(i) {
         if (d.querySelector('.sheet .kkeep').className.indexOf(' on') < 0) throw new Error('뒤의 상세가 새 키를 모름');
         w.Remote.close();
         d.querySelector('.sheet .kkeep').click();
-        if (d.querySelector('.qrow .badge.mine')) throw new Error('내 키를 지웠는데 딱지가 남음');
+        if (d.querySelector('.qrow .key.mine')) throw new Error('내 키를 지웠는데 딱지가 남음');
         line.push(want);
       }
       d.querySelector('.sheet .close').click();
