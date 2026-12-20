@@ -152,30 +152,26 @@
   }
 
   // ---------- 곡 줄 · 목록 ----------
-  // 줄 오른쪽의 큰 키 글자. 숫자를 크게, 색만으로 뜻을 전하지 않게 도전 · 옥타브는 아래에 글로 적는다
-  // own: 부를 곡 줄 — 내가 고른 키가 있으면 권하는 키 대신 그 키
-  function keyCell(song, own) {
-    var r = judgeOf(song), k = own ? myKey(song) : null, main, cls, sub = [], o = r ? r.octave : 0;
-    if (k != null) { main = k; cls = 'mine'; sub.push('내 키'); o = myKeyOctave(song, k); }
-    else if (!r) return own ? h('div', { class: 'key' }) : h('div', { class: 'key' }, [myKeyLine(song)]);
-    else {
-      cls = r.status;
-      if (r.status === 'unknown') main = '아직 몰라요';
-      else if (r.status === 'hard') main = '어려움';
-      else { main = r.key; if (r.status === 'challenge') sub.push('도전'); }
-    }
-    if (o) sub.push('옥타브' + (o < 0 ? '↓' : '↑'));
-    var num = typeof main === 'number' && main !== 0;
-    return h('div', { class: 'key ' + cls }, [
-      h('b', { class: num ? '' : 'word' }, num ? [(main > 0 ? '+' : '−') + Math.abs(main), h('small', { text: '키' })] : [main === 0 ? '원키' : main]),
-      sub.length ? h('span', { class: 'sub', text: sub.join(' · ') }) : null,
-      own ? null : myKeyLine(song)
+  // 줄 오른쪽: 큰 글자는 늘 원곡의 최고음이다. 어떻게 부르면 되는지는 그 아래에 작은 글로 적는다(내 키를 정한 곡은 그 대신 내 키)
+  function keyCell(song) {
+    var r = judgeOf(song);
+    return h('div', { class: 'key' }, [
+      song.high == null ? h('b', { class: 'none', text: '아직 몰라요' }) : h('b', { style: 'color:' + FX.pitchTint(song.high) }, [h('small', { text: '최고 ' }), Notes.koShort(song.high)]),
+      myKeyLine(song),
+      r && r.status !== 'unknown' ? h('span', { class: 'sub ' + r.status, text: fitWord(r) }) : null
     ]);
   }
-  // 가수 · 음역. 한 줄에 다 들어가지 않으면 음역이 다음 줄로 내려간다(음 이름은 자르지 않는다)
-  function subLine(song) {
+  function fitWord(r) {
+    var n = Math.abs(r.key), way = r.octave < 0 ? '한 옥타브 낮' : r.octave > 0 ? '한 옥타브 높' : '', dare = r.status === 'challenge';
+    if (r.status === 'hard') return '어려워요';
+    if (!n) return way ? way + (dare ? (r.octave < 0 ? '춰 도전' : '여 도전') : r.octave < 0 ? '추면 돼요' : '이면 돼요') : dare ? '원키로 도전' : '원키로 돼요';
+    return (way ? way + (r.octave < 0 ? '추고 ' : '이고 ') : '') + n + '키 ' + (r.key < 0 ? (dare ? '낮춰 도전' : '낮추면 돼요') : dare ? '높여 도전' : '높이면 돼요');
+  }
+  // 가수 · 최저음(최고음은 줄 오른쪽에 크게 있다). all: 추천 무대 — 음역을 모두 적는다
+  // 한 줄에 다 들어가지 않으면 음이 다음 줄로 내려간다(음 이름은 자르지 않는다)
+  function subLine(song, all) {
     var t = null;
-    if (song.high != null) t = h('span', { class: 'rng' }, [song.low != null ? Notes.koShort(song.low) + ' ~ ' : '최고 ', h('b', { style: 'color:' + FX.pitchTint(song.high), text: Notes.koShort(song.high) })]);
+    if (all && song.high != null) t = h('span', { class: 'rng' }, [song.low != null ? Notes.koShort(song.low) + ' ~ ' : '최고 ', h('b', { style: 'color:' + FX.pitchTint(song.high), text: Notes.koShort(song.high) })]);
     else if (song.low != null) t = h('span', { class: 'rng', text: '최저 ' + Notes.koShort(song.low) });
     return h('div', { class: 'subw' }, [h('div', { class: 'subl' }, [h('span', { class: 'artist', text: song.artist }), t])]);
   }
@@ -374,7 +370,7 @@
       why.className = 'hero-why ' + r.status; why.textContent = heroWhy(r);
       title.textContent = song.title;
       title.className = 'hero-t' + (song.title.length > 6 ? ' long' : '');
-      sub.textContent = ''; sub.appendChild(subLine(song));
+      sub.textContent = ''; sub.appendChild(subLine(song, true));
       add.setAttribute('data-add', String(song.tj)); paintAdd(add, song.tj);
       if (wide() && sideAuto && sideSong !== song) showSide(song);
       if (dir == null || !FX.enabled() || !txt.animate) return;
@@ -654,7 +650,7 @@
     var s = BY_TJ[e.tj], k = remoteKey(s);
     return { tj: e.tj, title: s.title, artist: s.artist, key: k.key, down: k.down, up: k.up, mine: k.mine, color: s.high != null ? FX.pitchTint(s.high) : '#c9cbd6', done: e.done };
   }
-  var detailKey = null;   // 열려 있는 곡 상세의 키 구역 { tj, follow(키) } — 크게 보기에서 바꾼 키를 따라가게
+  var detailKey = null;   // 열려 있는 곡 상세의 키 구역 { tj, follow() } — 크게 보기에서 바꾼 내 키를 단추에 옮겨 적는다
   function openRemote(entries, index) {
     if (!window.Remote || !window.Remote.open) return;
     var list = entries.filter(function (e) { return BY_TJ[e.tj]; });
@@ -665,7 +661,7 @@
       onKey: !canMyKey() ? null : function (tj, dir) {
         var s = BY_TJ[tj];
         setMyKey(s, dir === 0 ? null : K.step(singKey(s), dir));
-        if (detailKey && detailKey.tj === tj) detailKey.follow(myKey(s));
+        if (detailKey && detailKey.tj === tj) detailKey.follow();
         return remoteKey(s);
       },
       onDone: function (tj, done) { if (inQueue(tj)) setQueue(Q.setDone(queue, tj, done)); },
@@ -700,7 +696,7 @@
         h('div', { class: 'rank', text: String(i + 1) }),
         window.Cover.make(song, 48),
         h('div', { class: 'info' }, [titleLine(song), subLine(song), numberRow(song)]),
-        edit ? null : keyCell(song, true),
+        edit ? null : keyCell(song),
         edit ? act('qup', '▲', '위로', i === 0, function () { return Q.move(queue, e.tj, -1); }) : null,
         edit ? act('qdown', '▼', '아래로', i === list.length - 1, function () { return Q.move(queue, e.tj, 1); }) : null,
         edit ? act('qout', '✕', '빼기', false, function () { return Q.remove(queue, e.tj); })
@@ -867,7 +863,7 @@
     else {
       var d = detailView(song), cv = from && from.querySelector ? from.querySelector('.cv') : null;
       box.appendChild(d.el);
-      d.enter(cv && FX.enabled() ? cv.getBoundingClientRect() : null, true);
+      d.enter(cv && FX.enabled() ? cv.getBoundingClientRect() : null);
     }
     markSide();
   }
@@ -895,14 +891,15 @@
     c.scrollIntoView({ block: 'nearest' });
   }
 
-  // 곡 상세의 내용. 돌려주는 값: el, enter(표지의 자리, 내려오기) — 화면에 붙인 뒤 부른다
-  // 판정할 수 있는 곡(음역을 정했고 자료가 있는 곡)은 권하는 키에서 시작하고, 그 밖에는 내 키만 고를 수 있다
+  // 곡 상세의 내용. 돌려주는 값: el, enter(표지의 자리) — 화면에 붙인 뒤 부른다
+  // 늘 원키 · 원곡의 음으로 연다. 다른 키는 − + · 끌기 · 아래 단추로 잠깐 바꿔 보는 것이고, 다시 열면 원키다
   function detailView(song) {
     var r0 = judgeOf(song), grp = groupMode(), users = grp ? judgeUsers() : null;
     var fits = !!(range && r0 && r0.status !== 'unknown' && song.high != null);
-    var base = fits ? r0.key : 0, mine = myKey(song), key = mine == null ? base : mine, MAX = K ? K.MAX : 6;
+    var key = 0, oct = 0, MAX = K ? K.MAX : 6;      // 지금 보고 있는 키와 옥타브
+    var base = fits ? r0.key : 0, baseOct = !fits ? 0 : grp ? (r0.members[0] ? r0.members[0].octave : 0) : r0.octave;
+    var hint = fits && r0.status !== 'hard' && !!(base || r0.octave);   // 원키 그대로가 아닌 권하는 방법이 있는가
     var turn = fits || canMyKey();       // 키를 바꿔 볼 수 있는가
-    var wait = false;                    // 표지가 커지는 동안은 원곡 자리에 둔다
 
     // --- 무대 ---
     var start = 0;
@@ -917,7 +914,7 @@
       }
     });
     tw.el.appendChild(h('div', { class: 'tw-name' }, [
-      h('h2', { text: song.title }), h('div', { class: 'artist', text: song.artist }),
+      h('h2', { class: song.title.length > 10 ? 'long' : '', text: song.title }), h('div', { class: 'artist', text: song.artist }),
       SHOW_NO ? h('div', { class: 'bigtj' }, [h('span', { class: 'tjlab', text: 'TJ 번호' }), FX.led(String(song.tj), { size: 28, color: '#f2f2f5' })]) : null
     ]));
 
@@ -929,7 +926,10 @@
     var minus = h('button', { class: 'kstep', type: 'button', 'aria-label': '키 낮추기', text: '−', onclick: function () { setKey(key - 1); } });
     var plus = h('button', { class: 'kstep', type: 'button', 'aria-label': '키 높이기', text: '+', onclick: function () { setKey(key + 1); } });
     var big = h('div', { class: 'kbig', 'aria-live': 'polite' }), led = h('div', { class: 'kled', 'aria-hidden': 'true' });
-    var back = h('button', { class: 'btn kback', type: 'button', onclick: function () { setKey(base); } });
+    // 권하는 방법: 누르면 그 키로 보이고, 한 번 더 누르면 원키로 돌아온다
+    var sug = hint ? h('button', { class: 'btn ksug ' + r0.status, type: 'button', onclick: function () { if (atBase()) setKey(0, 0); else setKey(base, baseOct); } }) : null;
+    var back = h('button', { class: 'btn kback', type: 'button', text: '원키로', onclick: function () { setKey(0, 0); } });
+    var mineb = turn ? h('button', { class: 'btn kmine', type: 'button', onclick: function () { var k = myKey(song); if (k != null) setKey(k, myKeyOctave(song, k)); } }) : null;
     var keep = turn ? rememberButton(song, function () { return key; }) : null;
     var say = h('p', { class: 'ksay' }), mem = h('div');
     var tiles = h('div', { class: 'ntiles' }, [tile('최고음', 'high'), tile('최저음', 'low')]);
@@ -947,17 +947,28 @@
       return t;
     }
     function judged() { return !fits ? null : grp ? Fit.judgeGroupAtKey(song, users, key) : Fit.judgeAtKey(song, range, key); }
-    function octave(j) { return !j ? 0 : grp ? (j.members[0] ? j.members[0].octave : 0) : j.octave; }
-    function shift() { return octave(judged()) * 12 + key; }
-    function setKey(k) {
-      k = Math.max(-MAX, Math.min(MAX, k));
-      wait = false; key = k; sync();
+    // 지금 보고 있는 높이 그대로의 판정. fit.js 가 고른 옥타브와 다르면(원곡 높이로 보고 있을 때) 넘은 만큼을 그대로 센다
+    function seen() {
+      var j = judged();
+      if (!j || grp || j.octave === oct) return j;
+      var c = window.Tower._cross(song, range, shift());
+      return { status: c.over || c.under || song.low == null ? 'hard' : key ? 'shift' : 'ok', octave: oct, over: c.over, under: c.under, better: j.octave - oct };
     }
+    function shift() { return oct * 12 + key; }
+    function atBase() { return key === base && oct === baseOct; }
+    // o 를 주지 않으면 옥타브는 그대로 둔다 — 한 칸 움직였는데 그림이 한 옥타브 뛰지 않게
+    function setKey(k, o) {
+      key = Math.max(-MAX, Math.min(MAX, k));
+      if (o != null) oct = o;
+      sync();
+    }
+    function show(b, on) { if (b) b.style.display = on ? '' : 'none'; }
     function sync() {
-      var j = judged(), oct = octave(j), sh = oct * 12 + key, good = !!j && (j.status === 'ok' || j.status === 'shift');
+      var j = seen(), sh = shift(), good = !!j && (j.status === 'ok' || j.status === 'shift'), k = myKey(song);
       var st = !j ? '' : !good ? j.status : key === 0 ? 'ok' : 'shift';
-      var color = { ok: '#3ddc97', shift: '#ffc857', challenge: '#ff8c42', hard: '#8a8d9b' }[st] || '#f2f2f5';
-      tw.place(wait ? 0 : sh, !!j && !good);
+      // 원키가 맞지 않는 것은 흰 글자로 둔다(주황 · 회색은 바꿔 본 키가 맞지 않을 때)
+      var color = key === 0 && !good ? '#f2f2f5' : { ok: '#3ddc97', shift: '#ffc857', challenge: '#ff8c42', hard: '#8a8d9b' }[st] || '#f2f2f5';
+      tw.place(sh, !!j && !good);
       big.textContent = keyName(key);
       led.textContent = ''; led.style.color = color;
       if (key === 0) led.appendChild(h('b', { class: 'word', text: '원키' }));
@@ -968,19 +979,26 @@
       }
       if (oct) led.appendChild(h('small', { text: '옥타브' + (oct < 0 ? '↓' : '↑') }));
       minus.disabled = key <= -MAX; plus.disabled = key >= MAX;
-      back.style.display = fits && key !== base ? '' : 'none';
-      back.textContent = '권하는 키 ' + keyName(base);
-      if (keep) keep.look();
+      if (sug) {
+        var on = atBase();
+        sug.classList.toggle('on', on); sug.setAttribute('aria-pressed', String(on));
+        sug.textContent = (on ? '✓ ' : '') + heroWhy(r0);
+      }
+      show(back, key || oct);
+      show(mineb, k != null && k !== key); if (mineb && k != null) mineb.textContent = '내 키 ' + keyName(k);
+      if (keep) { keep.look(); show(keep.el, key || oct || k === key); }
       Array.prototype.forEach.call(tiles.childNodes, function (t) { t.look(sh); });
       say.className = 'ksay ' + st;
       if (!range) say.textContent = '내 음역을 정하면 이 곡이 맞는지 알려 드려요.';
       else if (!fits) say.textContent = '이 곡은 음역 자료가 없어 맞는지 알 수 없어요.' + (turn ? ' 부르는 키만 기억해 둘 수 있어요.' : '');
-      else if (grp) say.textContent = key === base ? groupExplain(r0) : good ? '모두에게 맞아요' : '맞지 않는 사람이 있어요';
-      else say.textContent = key === base ? Fit.explain(r0, song, range) : Fit.memberText(j);
+      else if (grp) say.textContent = good && atBase() ? groupExplain(r0) : good ? '모두에게 맞아요' : '맞지 않는 사람이 있어요';
+      else if (atBase() || (!key && !oct && !hint)) say.textContent = Fit.explain(r0, song, range);
+      else if (j.better && !good && !j.over && !j.under) say.textContent = '이 높이로는 ' + (j.better > 0 ? '낮은' : '높은') + ' 편이에요';
+      else say.textContent = Fit.memberText(j);
       mem.textContent = '';
       if (grp && j) { var ml = memberLines(j); if (ml) mem.appendChild(ml); }
     }
-    detailKey = turn ? { tj: song.tj, follow: function (k) { setKey(k == null ? base : k); } } : null;
+    detailKey = turn ? { tj: song.tj, follow: sync } : null;
 
     // --- 아래에 붙어 있는 단추 ---
     var bar = h('div', { class: 'dbar' }, [favButton(song)]);
@@ -1021,18 +1039,16 @@
       tw.el,
       h('div', { class: 'song-body' }, [
         turn ? h('div', { class: 'kctl' }, [minus, led, big, plus]) : null,
-        say, mem, tiles,
-        turn ? h('div', { class: 'kacts' }, [back, keep ? keep.el : null]) : null,
+        say, sug, mem, tiles,
+        turn ? h('div', { class: 'kacts' }, [back, mineb, keep ? keep.el : null]) : null,
         range ? null : h('button', { class: 'btn', type: 'button', style: 'width:100%;margin-top:8px', text: '내 음역 정하기', onclick: function () { openRangeEditor(); } }),
         fold('노래방 번호 · 영상 찾기', found), fold('음역 자료', [facts])
       ]),
       bar
     ]);
-    return { el: box, enter: function (rect, drop) {      // drop: 표지가 없어도 원곡 자리에서 권하는 키로 내려온다
-      if (song.high == null || !FX.enabled() || !(rect || drop)) { sync(); return; }
-      wait = true; sync();
-      var go = function () { if (wait) { wait = false; sync(); } };
-      if (rect) window.Tower.fly(song, rect, tw.el, go); else setTimeout(go, 120);
+    return { el: box, enter: function (rect) {
+      sync();
+      if (rect && song.high != null && FX.enabled()) window.Tower.fly(song, rect, tw.el, function () {});
     } };
   }
   // 지금 보고 있는 키(at())를 내 키로 기억하는 단추. 기억한 키와 같으면 지우는 단추가 된다
