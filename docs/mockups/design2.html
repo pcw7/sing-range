@@ -1,0 +1,191 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>2차 디자인 시안</title>
+<!-- 방향을 보기 위한 시안이다(앱이 아니다). 곡 자료 · 판정 · 색은 앱의 것을 그대로 읽는다. 계획은 ../DESIGN_PLAN.md -->
+<style>
+:root { --bg:#101014; --card:#1a1b22; --text:#f2f2f5; --dim:#9a9cab; --line:#2b2c36; --user:#7c8cff; --ok:#3ddc97; --shift:#ffc857; --challenge:#ff8c42; --fav:#ff5c8a; }
+* { box-sizing:border-box; margin:0; }
+body { background:#2a2b31; color:var(--text); font:15px/1.4 -apple-system,"Apple SD Gothic Neo","Noto Sans KR","Malgun Gothic",sans-serif; padding:24px; }
+button { font:inherit; color:inherit; background:none; border:0; }
+.board { display:flex; flex-wrap:wrap; gap:24px; width:1160px; }
+figure figcaption { font-size:14px; font-weight:700; margin-bottom:8px; }
+.phone,.pc { position:relative; overflow:hidden; background:var(--bg); border-radius:18px; }
+.phone { width:360px; height:740px; }
+.pc { width:1128px; height:640px; display:grid; grid-template-columns:176px 1fr 372px; }
+svg { display:block; }
+
+.top { display:flex; align-items:center; height:52px; padding:0 16px; gap:8px; }
+.top b { font-size:16px; letter-spacing:-.02em; flex:1; }
+.me { display:flex; align-items:center; gap:8px; height:44px; font-size:13px; }
+.me i { width:46px; height:6px; border-radius:3px; }
+
+.hero { position:relative; height:196px; margin:0 12px; border-radius:16px; overflow:hidden; padding:16px; background:#16171e; }
+.hero .art { position:absolute; right:0; top:0; }
+.hero .t { position:relative; font-size:26px; line-height:1.2; font-weight:800; letter-spacing:-.03em; max-width:210px; margin-top:2px; }
+.hero .a { position:relative; color:#c9cad6; margin-top:4px; }
+.hero .why { position:relative; font-size:13px; color:#c9cad6; }
+.hero .go { position:absolute; left:16px; right:16px; bottom:14px; display:flex; align-items:center; gap:8px; }
+.solid { height:44px; padding:0 18px; border-radius:12px; background:var(--text); color:var(--bg); font-weight:700; }
+.soft { height:44px; padding:0 14px; border-radius:12px; background:rgba(16,16,20,.86); font-weight:600; }
+
+.track { display:flex; margin:12px 12px 0; padding:3px; height:46px; border-radius:13px; background:var(--card); }
+.track span { flex:1; display:flex; align-items:center; justify-content:center; gap:5px; border-radius:10px; color:var(--dim); font-size:14px; }
+.track small { font-size:12px; font-variant-numeric:tabular-nums; }
+.track .on { background:#31333f; color:var(--text); font-weight:700; }
+.genres { display:flex; align-items:center; gap:18px; height:44px; padding:0 16px; font-size:14px; color:var(--dim); white-space:nowrap; overflow:hidden; position:relative; }
+.genres .on { color:var(--text); font-weight:700; }
+.genres .sort { position:absolute; right:0; top:0; height:44px; display:flex; align-items:center; padding:0 16px 0 26px; color:var(--text); background:linear-gradient(to right,transparent,var(--bg) 18px); font-size:13px; }
+
+.rowx { display:grid; grid-template-columns:48px 1fr auto 40px; align-items:center; gap:12px; height:68px; padding:0 8px 0 16px; }
+.rowx.ranked { grid-template-columns:26px 48px 1fr auto 40px; gap:10px; }
+.rowx .rk { text-align:center; font-weight:800; font-size:17px; font-variant-numeric:tabular-nums; line-height:1.1; }
+.rowx .rk small { display:block; font-size:10px; font-weight:600; color:var(--dim); }
+.rowx .rk .up { color:var(--fav); }
+.tt { font-weight:700; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; letter-spacing:-.01em; }
+.ss { display:flex; font-size:12px; color:var(--dim); white-space:nowrap; } .ss span { overflow:hidden; text-overflow:ellipsis; } .ss em { flex:none; font-style:normal; white-space:pre; }
+.ss b { font-weight:600; }
+.cv { border-radius:9px; overflow:hidden; background:#16171e; }
+.key { font-size:19px; font-weight:800; font-variant-numeric:tabular-nums; text-align:right; letter-spacing:-.02em; }
+.key small { font-size:12px; font-weight:700; margin-left:1px; }
+.key.none { font-size:12px; font-weight:500; color:var(--dim); }
+.plus { width:40px; height:44px; font-size:24px; font-weight:300; color:var(--dim); }
+
+.nav { position:absolute; left:0; right:0; bottom:0; display:flex; height:56px; background:#15161c; }
+.nav span { flex:1; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:3px; font-size:11px; color:var(--dim); }
+.nav .on { color:var(--text); font-weight:700; }
+.nav svg { stroke:currentColor; fill:none; stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round; }
+
+.stage { position:relative; height:372px; overflow:hidden; background:#13141a; }
+.stage .eq { position:absolute; left:0; right:0; bottom:0; }
+.stage::after { content:''; position:absolute; left:0; right:0; top:0; height:96px; background:linear-gradient(#13141a 45%,transparent); }
+.stage .name, .stage .x, .lim { z-index:1; }
+.stage .name { position:absolute; left:18px; top:16px; right:60px; }
+.stage .name b { display:block; font-size:30px; line-height:1.15; font-weight:800; letter-spacing:-.03em; }
+.stage .x { position:absolute; right:10px; top:10px; width:44px; height:44px; font-size:22px; }
+.lim { position:absolute; left:0; right:0; border-top:1px solid rgba(255,255,255,.75); }
+.lim span { position:absolute; right:12px; font-size:11px; font-weight:600; padding:1px 6px; border-radius:5px; background:rgba(16,16,20,.82); }
+.lim.hi span { bottom:3px; } .lim.lo span { top:3px; }
+.dial { display:grid; grid-template-columns:56px 1fr 56px; align-items:center; padding:14px 18px 4px; }
+.dial button { width:56px; height:56px; border-radius:50%; background:var(--card); font-size:26px; font-weight:300; }
+.dial .v { display:flex; align-items:center; justify-content:center; gap:8px; font-weight:700; }
+.say { text-wrap:balance; text-align:center; font-size:14px; padding:2px 18px 12px; }
+.notes { display:grid; grid-template-columns:1fr 1fr; gap:8px; padding:0 14px; }
+.notes div { display:flex; align-items:center; gap:10px; height:56px; padding:0 14px; border-radius:12px; background:var(--card); }
+.notes small { display:block; font-size:11px; color:var(--dim); } .notes b { font-size:16px; } .notes i { margin-left:auto; font-style:normal; font-size:12px; color:var(--dim); }
+.fold { display:flex; justify-content:space-between; align-items:center; height:46px; margin:0 18px; font-size:14px; border-bottom:1px solid var(--line); }
+.fold span { color:var(--dim); }
+.act { position:absolute; left:0; right:0; bottom:0; display:flex; gap:8px; padding:10px 14px 14px; background:#15161c; }
+.act .solid { flex:1; height:48px; } .act .soft { height:48px; background:var(--card); }
+
+.rail { background:#15161c; padding:18px 12px; display:flex; flex-direction:column; gap:2px; }
+.rail b.w { font-size:17px; padding:0 8px 16px; letter-spacing:-.02em; }
+.rail .it { height:44px; display:flex; align-items:center; gap:10px; padding:0 10px; border-radius:10px; color:var(--dim); font-size:14px; }
+.rail .it.on { background:#262833; color:var(--text); font-weight:700; }
+.rail .it svg { stroke:currentColor; fill:none; stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round; }
+.rail .mine { margin-top:auto; padding:8px; font-size:12px; color:var(--dim); } .rail .mine b { display:block; color:var(--text); font-size:14px; } .rail .mine i { display:block; height:6px; border-radius:3px; margin-top:8px; }
+.mid { overflow:hidden; border-right:1px solid var(--line); }
+.mid .rowx.on { background:#1d1f29; }
+.side { position:relative; overflow:hidden; }
+</style>
+</head>
+<body>
+<div class="board" id="board"></div>
+<script src="../../site/data/data.js"></script>
+<script src="../../site/js/notes.js"></script>
+<script src="../../site/js/fit.js"></script>
+<script src="../../site/js/fx.js"></script>
+<script>
+(function () {
+  var D = window.KARAOKE_DATA, ME = { low: 43, high: 67, voice: 'm' }, LO = 36, HI = 84;
+  var N = ['도', '도#', '레', '레#', '미', '파', '파#', '솔', '솔#', '라', '라#', '시'];
+  function nm(m) { return (Math.floor(m / 12) - 3) + '옥 ' + N[m % 12]; }
+  function esc(s) { return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;'); }
+  function hash(s) { var h = 2166136261; for (var i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; }
+  function rnd(seed, i) { var x = Math.imul(seed ^ Math.imul(i + 1, 2654435761), 1597334677); x ^= x >>> 15; x = Math.imul(x, 2246822519); x ^= x >>> 13; return (x >>> 0) / 4294967296; }
+  // 소리 결 표지: 세로 = 음높이(위가 높은 음), 켜진 줄 = 곡의 음역(자료), 줄 길이 = 곡 이름에서 만든 무늬(자료 아님)
+  function eq(s, w, h, rows, shift, opt) {
+    opt = opt || {};
+    var A = opt.cover ? 42 : LO, B = opt.cover ? 78 : HI, seed = hash(s.title + '|' + s.artist), step = (B - A) / rows, rh = h / rows, gap = Math.max(1, rh * .3), out = '';
+    var hi = s.high == null ? null : s.high + (shift || 0), lo = s.low == null ? null : s.low + (shift || 0);
+    var pos = .5;
+    for (var r = 0; r < rows; r++) {
+      var mid = A + (r + .5) * step, k = r - Math.round((shift || 0) / step), t = rnd(seed, Math.floor(k / 3) + 40), u = rnd(seed, Math.floor(k / 3) + 41), f = (((k % 3) + 3) % 3) / 3;
+      var a = (t * (1 - f) + u * f) * .78 + rnd(seed, k + 99) * .22, bw = w * (.12 + .84 * a), on = 0, c = '#fff';
+      if (hi != null && mid <= hi + step / 2) { on = lo != null ? (mid >= lo - step / 2 ? 1 : 0) : Math.max(0, 1 - (hi - mid) / 14); }
+      var y = h - (r + 1) * rh + gap / 2;
+      out += '<rect x="' + (w * pos - bw / 2).toFixed(1) + '" y="' + y.toFixed(1) + '" width="' + bw.toFixed(1) + '" height="' + (rh - gap).toFixed(1) + '" rx="' + Math.min(2, (rh - gap) / 2).toFixed(1) + '" fill="#fff" opacity="' + (hi == null ? .1 : .055) + '"/>';
+      if (on > .03) out += '<rect x="' + (w * pos - bw / 2).toFixed(1) + '" y="' + y.toFixed(1) + '" width="' + bw.toFixed(1) + '" height="' + (rh - gap).toFixed(1) + '" rx="' + Math.min(2, (rh - gap) / 2).toFixed(1) + '" fill="' + FX.pitchColor(mid) + '" opacity="' + on.toFixed(2) + '"/>';
+    }
+    return '<svg width="' + w + '" height="' + h + '" viewBox="0 0 ' + w + ' ' + h + '" aria-hidden="true">' + out + '</svg>';
+  }
+  function keyOf(s) {
+    var r = Fit.judge(s, ME), c = { ok: 'var(--ok)', shift: 'var(--shift)', challenge: 'var(--challenge)' }[r.status];
+    if (!c) return '<div class="key none">' + (s.high == null ? '아직 몰라요' : '어려움') + '</div>';
+    return '<div class="key" style="color:' + c + '">' + (r.key ? (r.key > 0 ? '+' : '−') + Math.abs(r.key) + '<small>키</small>' : '<small style="font-size:15px">원키</small>') + '</div>';
+  }
+  function span(s) {
+    if (s.high == null) return '';
+    return ' · ' + (s.low != null ? nm(s.low) + ' ~ ' : '최고 ') + '<b style="color:' + FX.pitchTint(s.high) + '">' + nm(s.high) + '</b>';
+  }
+  function row(s, rank, mv, on) {
+    var rk = rank ? '<div class="rk">' + rank + (mv ? '<small class="' + (mv > 0 ? 'up' : '') + '">' + (mv > 0 ? '▲' : '▼') + Math.abs(mv) + '</small>' : '') + '</div>' : '';
+    return '<div class="rowx' + (rank ? ' ranked' : '') + (on ? ' on' : '') + '">' + rk + '<div class="cv">' + eq(s, 48, 48, 12, 0, { cover: true }) + '</div><div style="min-width:0"><div class="tt">' + esc(s.title) + '</div><div class="ss"><span>' + esc(s.artist) + '</span><em>' + span(s) + '</em>' + '</div></div>' + keyOf(s) + '<button class="plus">+</button></div>';
+  }
+  var IC = { rec: '<path d="M12 3v10M8 6v4M16 6v4M4 8v1M20 8v1M6 17h12M9 21h6"/>', chart: '<path d="M5 20V11M12 20V4M19 20v-6"/>', spiral: '<path d="M12 12a2 2 0 1 1 2 2 4.500 4.500 0 1 1 4-5 8 8 0 1 0-3 9"/>', search: '<circle cx="11" cy="11" r="6"/><path d="M20 20l-4.500-4.500"/>', fav: '<path d="M4 6h11M4 11h11M4 16h6M18 10v8M18 18a2 2 0 1 1-4 0 2 2 0 0 1 4 0"/>' };
+  var TB = [['rec', '추천'], ['chart', '차트'], ['spiral', '나선'], ['search', '검색'], ['fav', '내 곡']];
+  function ic(k) { return '<svg width="22" height="22" viewBox="0 0 24 24">' + IC[k] + '</svg>'; }
+  function nav(on) { return '<div class="nav">' + TB.map(function (t) { return '<span class="' + (t[0] === on ? 'on' : '') + '">' + ic(t[0]) + t[1] + '</span>'; }).join('') + '</div>'; }
+  function grad(a, b) { return 'linear-gradient(to right,' + FX.pitchColor(a) + ',' + FX.pitchColor((a + b) / 2) + ',' + FX.pitchColor(b) + ')'; }
+  var meBar = '<div class="me"><i style="background:' + grad(ME.low, ME.high) + '"></i>' + nm(ME.low) + ' ~ ' + nm(ME.high) + '</div>';
+  var head = '<div class="top"><b>음역 노래방</b>' + meBar + '</div>';
+
+  var byPop = D.songs.filter(function (s) { return s.pop && s.high != null; }).sort(function (a, b) { return a.pop - b.pop; });
+  var groups = { ok: [], shift: [], challenge: [] };
+  D.songs.forEach(function (s) { if (s.high == null) return; var r = Fit.judge(s, ME); if (groups[r.status]) groups[r.status].push(s); });
+  var oks = byPop.filter(function (s) { var r = Fit.judge(s, ME); return r.status === 'ok' && r.octave === 0; });
+  function track(on) {
+    return '<div class="track">' + [['ok', '원키'], ['shift', '키 조절'], ['challenge', '도전']].map(function (g) { return '<span class="' + (g[0] === (on || 'ok') ? 'on' : '') + '">' + g[1] + ' <small>' + groups[g[0]].length + '</small></span>'; }).join('') + '</div>';
+  }
+  var genres = '<div class="genres"><span class="on">전체</span><span>가요</span><span>발라드</span><span>댄스</span><span>트로트</span><span>포크</span><div class="sort">인기순 ▾</div></div>';
+  function hero(s, w) {
+    return '<div class="hero" style="background:linear-gradient(100deg,#16171e 35%,' + FX.pitchColor(s.high) + '33)"><div class="art">' + eq(s, w, 196, 28, 0, { cover: true }) + '</div>' +
+      '<div class="why">원키로 바로 부를 수 있어요</div><div class="t">' + esc(s.title) + '</div><div class="a">' + esc(s.artist) + '</div>' +
+      '<div class="go"><button class="solid">부를 곡에 담기</button><button class="soft">다음 곡 ›</button></div></div>';
+  }
+  function detail(s, h, close) {
+    var r = Fit.judge(s, ME), k = r.key, H = h, px = H / (HI - LO);
+    function y(m) { return (H - (m - LO) * px).toFixed(1); }
+    return '<div class="stage" style="height:' + H + 'px"><div class="eq">' + eq(s, 372, H, 48, k) + '</div>' +
+      '<div class="lim hi" style="top:' + y(ME.high + 1) + 'px"><span>내 최고 ' + nm(ME.high) + '</span></div><div class="lim lo" style="top:' + y(ME.low) + 'px"><span>내 최저 ' + nm(ME.low) + '</span></div>' +
+      '<div class="name"><b>' + esc(s.title) + '</b>' + esc(s.artist) + '</div>' + (close ? '<button class="x">✕</button>' : '') + '</div>' +
+      '<div class="dial"><button>−</button><div class="v" id="led" data-k="' + k + '"></div><button>+</button></div>' +
+      '<div class="say">' + esc(Fit.explain(r, s, ME)) + '</div>' +
+      '<div class="notes"><div><span><small>이 키의 최고음</small><b>' + nm(s.high + k) + '</b></span><i>▶ 듣기</i></div><div><span><small>이 키의 최저음</small><b>' + (s.low != null ? nm(s.low + k) : '아직 몰라요') + '</b></span>' + (s.low != null ? '<i>▶ 듣기</i>' : '') + '</div></div>' +
+      '<div class="fold">노래방 번호 · 영상 찾기<span>›</span></div>' +
+      '<div class="act"><button class="soft" style="color:var(--fav)">♥</button><button class="soft">+ 담기</button><button class="solid">크게 보기</button></div>';
+  }
+  function fig(cap, cls, html) { return '<figure><figcaption>' + cap + '</figcaption><div class="' + cls + '">' + html + '</div></figure>'; }
+  var good = D.songs.filter(function (s) { return s.title === '좋니'; })[0];
+  var ranks = D.chart.ranks.all, mv = (D.chart.moves && D.chart.moves.all) || {}, idx = {};
+  D.songs.forEach(function (s) { idx[s.tj] = s; });
+  function mvOf(i) { var m = Array.isArray(mv) ? mv[i] : mv[ranks[i]]; return typeof m === 'number' ? m : 0; }
+
+  document.getElementById('board').innerHTML =
+    fig('추천', 'phone', head + hero(oks[0], 168) + track() + genres + oks.slice(1, 8).map(function (s) { return row(s); }).join('') + nav('rec')) +
+    fig('차트', 'phone', head + genres.replace('전체', '종합').replace('인기순 ▾', '맞는 곡만 ○') + ranks.slice(0, 10).map(function (t, i) { return row(idx[t], i + 1, mvOf(i)); }).join('') + nav('chart')) +
+    fig('곡 상세', 'phone', detail(good, 372, true)) +
+    fig('PC 화면', 'pc',
+      '<div class="rail"><b class="w">음역 노래방</b>' + TB.map(function (t) { return '<div class="it ' + (t[0] === 'rec' ? 'on' : '') + '">' + ic(t[0]) + t[1] + '</div>'; }).join('') + '<div class="mine">내 음역<b>' + nm(ME.low) + ' ~ ' + nm(ME.high) + '</b><i style="background:' + grad(ME.low, ME.high) + '"></i></div></div>' +
+      '<div class="mid">' + track('challenge') + genres + byPop.filter(function (s) { return groups.challenge.indexOf(s) >= 0; }).slice(0, 8).map(function (s) { return row(s, 0, 0, s === good); }).join('') + '</div>' +
+      '<div class="side">' + detail(good, 300, false) + '</div>');
+  Array.prototype.forEach.call(document.querySelectorAll('#led'), function (e) {
+    var k = +e.getAttribute('data-k'); e.removeAttribute('id');
+    e.appendChild(FX.led((k < 0 ? '-' : '') + Math.abs(k), { size: 46, color: '#ff8c42' })); e.appendChild(document.createTextNode('키'));
+  });
+})();
+</script>
+</body>
+</html>
