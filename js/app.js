@@ -758,7 +758,7 @@
       var j = grp ? Fit.judgeGroupAtKey(song, users, key) : Fit.judgeAtKey(song, range, key);
       var oct = grp ? (j.members[0] ? j.members[0].octave : 0) : j.octave;
       shift = oct * 12 + key;
-      var good = j.over === 0 && j.under === 0;
+      var good = j.status === 'ok' || j.status === 'shift';
       big.textContent = keyName(key);
       minus.disabled = key <= -6; plus.disabled = key >= 6;
       back.style.display = key === r0.key ? 'none' : '';

@@ -4,18 +4,24 @@
   var ORDER = { ok: 0, shift: 1, challenge: 2, hard: 3, unknown: 4 };
 
   function clamp(v, a, b) { return Math.max(a, Math.min(b, v)); }
-  // 얼마나 부르기 좋은가: 0 = 음역 안, 1 = 도전(위로 2 · 아래로 3반음까지), 2 = 그 밖.
-  // 조합을 고를 때 이 등급을 가장 먼저 본다 — 넘침을 0 으로 만들려고 모자람을 크게 키우는 조합을 고르지 않기 위해서다.
-  function rankOf(over, under) { return (over === 0 && under === 0) ? 0 : (over <= 2 && under <= 3) ? 1 : 2; }
-  // 같은 등급 안에서는 벗어난 양을 함께 본다(넘침은 두 배로 친다 — 높은 음이 더 힘들다).
-  // 넘침만 먼저 줄이면 '넘침 3 · 모자람 2' 대신 한 옥타브 내린 '넘침 0 · 모자람 14' 를 고르게 된다.
+  // 낮은 쪽은 높은 쪽보다 너그럽게 본다(설계서 6절 3) — 낮은 소절은 작게 부르거나 한 옥타브 올려 넘길 수 있다.
+  var LOW_OK = 2, TRY_OVER = 2, TRY_COST = 10;
+  // 벗어난 양. 넘침은 두 배로 친다(높은 음이 더 힘들다).
   function costOf(over, under) { return 2 * over + under; }
+  // 얼마나 부르기 좋은가: 0 = 맞음(넘침 없음 · 아래로 LOW_OK 반음까지), 1 = 도전, 2 = 그 밖. 조합을 고를 때 가장 먼저 본다.
+  function rankOf(over, under) {
+    if (over === 0 && under <= LOW_OK) return 0;
+    return (over <= TRY_OVER && costOf(over, under) <= TRY_COST) ? 1 : 2;
+  }
+  function statusOf(over, under, key) {
+    var k = rankOf(over, under);
+    return k === 0 ? (key === 0 ? 'ok' : 'shift') : k === 1 ? 'challenge' : 'hard';
+  }
 
   // 최저음을 모르는 곡을 성별이 다른 사람이 부를 때는 음역 폭을 어림해 최저음을 잡는다(설계서 6절 2-나).
   // 한 옥타브를 통째로 옮길지, 키를 올리고 내릴지를 가리려면 낮은 쪽이 어디쯤인지 알아야 하기 때문이다.
-  // 폭: 남성 곡 19반음(한 옥타브 반) · 여성 곡 17반음. 어림값이므로 내 최저음보다 GUESS_SLACK 반음까지 낮은 것은
-  // 벗어난 것으로 치지 않는다(등급 · 상태에는 봐준 값 under 를, 같은 값끼리 고를 때는 봐주기 전 값 underRaw 를 쓴다).
-  var GUESS_SPAN = { m: 19, f: 17 }, GUESS_SLACK = 2;
+  // 폭: 남성 곡 19반음(한 옥타브 반) · 여성 곡 17반음.
+  var GUESS_SPAN = { m: 19, f: 17 };
   // 판정에 쓸 최저음: 자료가 있으면 그 값, 없는데 곡과 부르는 사람의 성별이 다르면 어림한 값, 그 밖에는 null(최고음만 본다).
   // 어림한 폭은 부르는 사람의 음역 폭보다 넓게 잡지 않는다 — 어림만으로 '안 맞는다'고 하지 않기 위해서다.
   // (음역이 좁은 사람에게 다른 성별의 곡이 모두 '도전'이 되는 것을 막고, 최고음만 보는 같은 성별의 곡과 기준을 맞춘다.)
@@ -27,12 +33,11 @@
   }
 
   function judge(song, user) {
-    var res = { status: 'unknown', key: 0, octave: 0, over: 0, under: 0, underRaw: 0, headroom: 0, highOnly: false, lowGuess: false, avgPos: null };
+    var res = { status: 'unknown', key: 0, octave: 0, over: 0, under: 0, headroom: 0, highOnly: false, lowGuess: false, avgPos: null };
     if (song.high == null) return res;
-    var o, k, over, under, raw = 0, low = lowFor(song, user);
+    var o, k, over, under, low = lowFor(song, user);
     res.highOnly = song.low == null;
     res.lowGuess = song.low == null && low != null;
-    var slack = res.lowGuess ? GUESS_SLACK : 0;
 
     if (low != null) {
       // 최저음을 알거나 어림한 곡: 모든 조합에서 가장 좋은 것
@@ -40,12 +45,12 @@
       [0, -12, 12].forEach(function (oo) {
         for (var kk = -6; kk <= 6; kk++) {
           var hi = song.high + oo + kk, lo = low + oo + kk;
-          var ov = Math.max(0, hi - user.high), rw = Math.max(0, user.low - lo), un = Math.max(0, rw - slack);
-          var t = [rankOf(ov, un), costOf(ov, un), ov, rw, Math.abs(kk), oo === 0 ? 0 : 1, kk];
-          if (!best || less(t, best.t)) best = { t: t, o: oo, k: kk, over: ov, under: un, raw: rw };
+          var ov = Math.max(0, hi - user.high), un = Math.max(0, user.low - lo);
+          var t = [rankOf(ov, un), costOf(ov, un), ov, Math.abs(kk), oo === 0 ? 0 : 1, kk];
+          if (!best || less(t, best.t)) best = { t: t, o: oo, k: kk, over: ov, under: un };
         }
       });
-      o = best.o; k = best.k; over = best.over; under = best.under; raw = best.raw;
+      o = best.o; k = best.k; over = best.over; under = best.under;
     } else {
       // 최저음을 모르는, 성별이 같은(또는 성별을 모르는) 곡: 최고음만 본다. 높으면 키를 낮추기만 한다.
       var g = song.gender;
@@ -63,10 +68,8 @@
       }
     }
 
-    if (over === 0 && under === 0) res.status = k === 0 ? 'ok' : 'shift';
-    else if (over <= 2 && under <= 3) res.status = 'challenge';
-    else res.status = 'hard';
-    res.key = k; res.octave = o / 12; res.over = over; res.under = under; res.underRaw = raw;
+    res.status = statusOf(over, under, k);
+    res.key = k; res.octave = o / 12; res.over = over; res.under = under;
     res.headroom = user.high - (song.high + o + k);
     if (song.avg != null && user.high > user.low) res.avgPos = (song.avg + o + k - user.low) / (user.high - user.low);
     return res;
@@ -78,28 +81,21 @@
   }
 
   // ---- 모둠 판정: 키는 모두 같고 옥타브는 사람마다 따로 ----
-  function statusOf(over, under, key) {
-    if (over === 0 && under === 0) return key === 0 ? 'ok' : 'shift';
-    if (over <= 2 && under <= 3) return 'challenge';
-    return 'hard';
-  }
-
   // 키를 key 로 고정했을 때 그 사람에게 가장 좋은 옥타브
   function judgeAtKey(song, user, key) {
-    var res = { status: 'unknown', key: key, octave: 0, over: 0, under: 0, underRaw: 0, headroom: 0, highOnly: false, lowGuess: false, avgPos: null };
+    var res = { status: 'unknown', key: key, octave: 0, over: 0, under: 0, headroom: 0, highOnly: false, lowGuess: false, avgPos: null };
     if (song.high == null) return res;
-    var o, over, under, raw = 0, low = lowFor(song, user);
+    var o, over, under, low = lowFor(song, user);
     res.highOnly = song.low == null;
     res.lowGuess = song.low == null && low != null;
-    var slack = res.lowGuess ? GUESS_SLACK : 0;
     if (low != null) {
       var best = null;
       [0, -12, 12].forEach(function (oo) {
-        var ov = Math.max(0, song.high + oo + key - user.high), rw = Math.max(0, user.low - (low + oo + key)), un = Math.max(0, rw - slack);
-        var t = [rankOf(ov, un), costOf(ov, un), ov, rw, oo === 0 ? 0 : 1];
-        if (!best || less(t, best.t)) best = { t: t, o: oo, over: ov, under: un, raw: rw };
+        var ov = Math.max(0, song.high + oo + key - user.high), un = Math.max(0, user.low - (low + oo + key));
+        var t = [rankOf(ov, un), costOf(ov, un), ov, oo === 0 ? 0 : 1];
+        if (!best || less(t, best.t)) best = { t: t, o: oo, over: ov, under: un };
       });
-      o = best.o; over = best.over; under = best.under; raw = best.raw;
+      o = best.o; over = best.over; under = best.under;
     } else {
       var g = song.gender;
       o = 0;
@@ -112,25 +108,25 @@
       }
     }
     res.status = statusOf(over, under, key);
-    res.octave = o / 12; res.over = over; res.under = under; res.underRaw = raw;
+    res.octave = o / 12; res.over = over; res.under = under;
     res.headroom = user.high - (song.high + o + key);
     if (song.avg != null && user.high > user.low) res.avgPos = (song.avg + o + key - user.low) / (user.high - user.low);
     return res;
   }
 
   function emptyGroup() {
-    return { status: 'unknown', key: 0, octave: 0, over: 0, under: 0, underRaw: 0, headroom: 0, highOnly: false, lowGuess: false, avgPos: null, group: true, mixedOctave: false, members: [] };
+    return { status: 'unknown', key: 0, octave: 0, over: 0, under: 0, headroom: 0, highOnly: false, lowGuess: false, avgPos: null, group: true, mixedOctave: false, members: [] };
   }
   // 키 k 에서 구성원마다 가장 좋은 옥타브를 골랐을 때의 모둠 값
   function groupAt(song, users, k) {
     var ms = users.map(function (u) { return judgeAtKey(song, u, k); });
-    var mo = 0, mu = 0, mr = 0, shifted = 0;
-    ms.forEach(function (m) { mo = Math.max(mo, m.over); mu = Math.max(mu, m.under); mr = Math.max(mr, m.underRaw); if (m.octave !== 0) shifted++; });
-    return { k: k, ms: ms, over: mo, under: mu, raw: mr, t: [rankOf(mo, mu), costOf(mo, mu), mo, mr, Math.abs(k), shifted, k] };
+    var mo = 0, mu = 0, shifted = 0;
+    ms.forEach(function (m) { mo = Math.max(mo, m.over); mu = Math.max(mu, m.under); if (m.octave !== 0) shifted++; });
+    return { k: k, ms: ms, over: mo, under: mu, t: [rankOf(mo, mu), costOf(mo, mu), mo, Math.abs(k), shifted, k] };
   }
   function fillGroup(res, g) {
     var ms = g.ms, o0 = ms[0].octave, mixed = ms.some(function (m) { return m.octave !== o0; });
-    res.key = g.k; res.over = g.over; res.under = g.under; res.underRaw = g.raw;
+    res.key = g.k; res.over = g.over; res.under = g.under;
     res.status = statusOf(g.over, g.under, g.k);
     res.mixedOctave = mixed; res.octave = mixed ? 0 : o0;
     res.highOnly = ms[0].highOnly;
@@ -170,7 +166,7 @@
   function memberText(r) {
     if (r.status === 'unknown') return '';
     var oct = r.octave < 0 ? '한 옥타브 낮춰' : r.octave > 0 ? '한 옥타브 높여' : '';
-    if (r.over === 0 && r.under === 0) return oct ? oct + ' 부르면 맞아요' : '잘 맞아요';
+    if (r.status === 'ok' || r.status === 'shift') return oct ? oct + ' 부르면 맞아요' : '잘 맞아요';
     var parts = [];
     if (r.over > 0) parts.push('최고음이 반음 ' + r.over + '개 높');
     if (r.under > 0) parts.push('최저음이 반음 ' + r.under + (r.lowGuess ? '개쯤 낮' : '개 낮'));
@@ -195,13 +191,13 @@
     var userHigh = Notes.ko(user.high);
     var s;
     if (r.status === 'ok') {
-      s = r.octave !== 0 ? oct + ' 부르면 원키로 돼요.' : '원키로 불러도 내 음역 안에 들어와요.';
+      s = r.octave !== 0 ? oct + ' 부르면 원키로 돼요.' : r.under > 0 ? '원키로 부르면 돼요.' : '원키로 불러도 내 음역 안에 들어와요.';
     } else if (r.status === 'shift') {
       var pre = oct ? oct + ' 부르고 ' : '';
       if (r.key < 0) {
         s = pre + key + '면 최고음이 ' + (r.headroom === 0 ? '내 최고음(' + userHigh + ')에 딱 맞아요.' : '내 최고음보다 반음 ' + r.headroom + '개 낮아져요.');
-      } else if (r.lowGuess) {
-        // 최저음은 어림한 값이라, 아는 쪽(최고음)으로 말한다
+      } else if (r.lowGuess || r.under > 0) {
+        // 최저음이 어림한 값이거나 조금 모자라면 최고음 쪽으로 말한다
         s = pre + key + '면 최고음이 ' + (r.headroom === 0 ? '내 최고음(' + userHigh + ')에 딱 맞아요.' : '내 최고음보다 반음 ' + r.headroom + '개 낮아요.');
       } else {
         s = pre + key + '면 최저음까지 내 음역 안에 들어와요.';
@@ -214,8 +210,9 @@
       if (r.over > 0) parts.push('최고음이 반음 ' + r.over + '개 높아요');
       if (r.under > 0) parts.push(r.lowGuess ? '최저음이 반음 ' + r.under + '개쯤 낮을 것 같아요' : '최저음이 반음 ' + r.under + '개 낮아요');
       s = how + parts.join(', ') + '.';
-      if (r.status === 'challenge') s += ' 도전해 볼 만해요.';
+      if (r.status === 'challenge') s += r.under > 3 ? ' 낮은 소절만 한 옥타브 올려 부르면 도전해 볼 만해요.' : ' 도전해 볼 만해요.';
     }
+    if (r.under > 0 && (r.status === 'ok' || r.status === 'shift')) s += ' 최저음은 반음 ' + r.under + (r.lowGuess ? '개쯤' : '개') + ' 낮지만 부를 만해요.';
     if (r.lowGuess) s += ' 최저음 자료가 없어 흔한 음역 폭으로 어림했어요.';
     else if (r.highOnly) s += ' 최저음 자료가 없어 최고음만으로 판단했어요.';
     return s;
@@ -225,12 +222,14 @@
   function compare(a, b) {
     var d = ORDER[a.status] - ORDER[b.status];
     if (d) return d;
+    // 도전 · 어려움끼리는 덜 벗어난 곡부터
+    if (ORDER[a.status] >= 2) { d = costOf(a.over, a.under) - costOf(b.over, b.under); if (d) return d; }
     d = Math.abs(a.key) - Math.abs(b.key);
     if (d) return d;
     return Math.abs(a.headroom - 2) - Math.abs(b.headroom - 2);
   }
 
-  var Fit = { judge: judge, label: label, explain: explain, compare: compare, judgeAtKey: judgeAtKey, judgeGroup: judgeGroup, judgeGroupAtKey: judgeGroupAtKey, memberText: memberText, GUESS_SPAN: GUESS_SPAN, GUESS_SLACK: GUESS_SLACK };
+  var Fit = { judge: judge, label: label, explain: explain, compare: compare, judgeAtKey: judgeAtKey, judgeGroup: judgeGroup, judgeGroupAtKey: judgeGroupAtKey, memberText: memberText, GUESS_SPAN: GUESS_SPAN, LOW_OK: LOW_OK, TRY_OVER: TRY_OVER, TRY_COST: TRY_COST };
   if (typeof window !== 'undefined') window.Fit = Fit;
   if (typeof module !== 'undefined') module.exports = Fit;
 })();
