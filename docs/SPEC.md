@@ -297,7 +297,7 @@ WN = `{low: 55, high: 74, voice: 'f'}`(여 보통), WL = `{low: 52, high: 69, vo
 - 곡 카드의 `＋`(담기) / `✓`(담김, 다시 누르면 뺌), 곡 상세의 `부를 곡에 담기` · `번호 크게 보기`(그 곡 하나).
 - 부를 곡 화면: `번호 크게 보기`, 곡마다 `▲ ▼ 불렀어요 ✕`, 맨 아래 `부른 곡 지우기` · `모두 지우기`(한 번 더 눌러야 지움).
 - 목록 다루기는 DOM 없는 순수 함수 `Remote._queue`: `add remove move setDone clearDone nextIndex normalize`(모두 새 목록을 돌려줌).
-- `Remote.open({items:[{tj,title,artist,keyText,color,done}], index, showNo, onDone(tj,done), onClose})` / `close()` / `isOpen()`.
+- `Remote.open({items:[{tj,title,artist,keyText,color,done}], index, showNo, onKey(tj,dir), onDone(tj,done), onClose})` / `close()` / `isOpen()`.
   `showNo: false`(지금 앱의 값)면 번호 없이 제목(크게) · 가수 · 키 순서로 보이고 단추 이름도 `크게 보기`다. 아래는 번호를 보일 때.
   전체 화면 층(z 50): 순번 · ✕, 폭을 꽉 채우는 LED 번호(`_fitSize(digits, boxW, maxH)`), 큰 키 문구, 제목 · 가수, `◀ 이전` · `불렀어요 · 다음 ▶`(좌우 쓸기도).
   마지막 곡을 부르면 "다 불렀어요". 열려 있는 동안 `navigator.wakeLock`(없으면 건너뜀). ✕ · Esc 로 닫고 리스너를 모두 정리.
@@ -345,11 +345,14 @@ WN = `{low: 55, high: 74, voice: 'f'}`(여 보통), WL = `{low: 52, high: 69, vo
 ## 14. 내 키 — 곡마다 내가 고른 키 (`site/js/keys.js`, 전역 `Keys`)
 
 - 저장: `localStorage` `karaoke.keys.v1` = `{ "곡 번호": 키 }`(키는 −6 ~ +6 정수, 0 은 '원키로 부른다'). 순수 함수 `Keys`:
-  `normalize get set clear`(모두 새 값을 돌려줌). 깨진 값은 읽을 때 걸러 낸다. 내 음역을 바꿔도 지우지 않는다(불러 보고 정한 키이므로).
+  `normalize get set clear`(모두 새 값을 돌려줌) · `step(키, 방향)`(끝에서 멈춤). 깨진 값은 읽을 때 걸러 낸다. 내 음역을 바꿔도 지우지 않는다(불러 보고 정한 키이므로).
 - 정하기: 곡 상세 `키 바꿔 보기` 맨 아래 단추 하나 — `이 키를 내 키로 기억` / `내 키(−3키)를 −1키로 바꾸기` /
   `✓ 내 키로 기억함 · 누르면 지웁니다`. 음역을 정하지 않았거나 최고음 자료가 없는 곡은 막대 없이 `내 키` 구역(− 키 + 와 같은 단추)만 보인다.
 - 쓰는 곳: 곡 카드(가수 아래 `내 키 −3키` 줄, 오른쪽 딱지는 권하는 키 그대로), 부를 곡 줄의 딱지와 크게 보기의 키 문구(권하는 키 대신).
   옥타브는 `Fit.judgeAtKey(song, range, 내 키).octave`.
+- 크게 보기에서 고치기: 키 문구 아래 `−` `+`(76×56px). 누를 때마다 바로 기억한다. 출발점은 내 키 → 권하는 키(원키 · 키 조절 · 도전) → 원키('어려움' · 자료 없음).
+  내 키가 있으면 가운데에 `내 키 지우기`, 없으면 안내 글. 자료가 없어 키 문구가 빈 곡은 `내 키 정하기` 로 보인다. `Remote` 는 키 규칙을 모르고
+  `onKey(tj, −1 · +1 · 0)` 이 돌려준 `{keyText, down, up, mine}` 을 그릴 뿐이다(`onKey` 가 없으면 단추도 없다). 뒤에 열린 곡 상세 · 부를 곡도 새 키를 따라간다.
 - 추천 묶음 · 곡 수 · 정렬 · 설명 글은 바꾸지 않는다.
 - '모두' 기준에서는 키가 모둠의 것이므로 내 키를 보이지도 정하지도 않는다(저장은 남아 있고 '나'로 돌아오면 다시 보인다).
 - 시험: `tests/keys_tests.js`, 화면 흐름은 `tests/smoke.html`.

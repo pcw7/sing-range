@@ -46,7 +46,8 @@
   function setMyKey(song, key) {   // key 가 null 이면 지운다
     myKeys = key == null ? K.clear(myKeys, song.tj) : K.set(myKeys, song.tj, key);
     save(KEY_MYKEY, myKeys);
-    if (state.tab === 'fav' && state.mine === 'queue') { render({ noIntro: true }); return; }
+    var big = window.Remote && window.Remote.isOpen && window.Remote.isOpen();   // 크게 보기가 열려 있으면 닫을 때 다시 그린다
+    if (!big && state.tab === 'fav' && state.mine === 'queue') { render({ noIntro: true }); return; }
     // 목록을 다시 그리면 펼쳐 둔 자리를 잃으므로 그 곡의 줄만 고친다
     Array.prototype.forEach.call(document.querySelectorAll('#view .mykey[data-tj="' + song.tj + '"]'), function (el) { paintMyKey(el, song); });
   }
@@ -537,16 +538,34 @@
     if (r.octave !== 0) s += ' · 한\u00a0옥타브\u00a0' + (r.octave < 0 ? '아래' : '위');
     return s;
   }
-  function remoteItem(e) {
-    var s = BY_TJ[e.tj];
-    return { tj: e.tj, title: s.title, artist: s.artist, keyText: keyText(s), color: s.high != null ? FX.pitchTint(s.high) : '#c9cbd6', done: e.done };
+  function canMyKey() { return !!K && !groupMode(); }
+  // 크게 보기에서 키를 한 칸 옮길 때의 출발점: 내 키 → 권하는 키 → (자료가 없거나 어려운 곡은) 원키
+  function singKey(song) {
+    var k = myKey(song), r = k == null ? judgeOf(song) : null;
+    if (k != null) return k;
+    return r && (r.status === 'ok' || r.status === 'shift' || r.status === 'challenge') ? r.key : 0;
   }
+  function remoteKey(song) {
+    var at = singKey(song);
+    return { keyText: keyText(song) || (canMyKey() ? '내 키 정하기' : ''), down: !K || at > -K.MAX, up: !K || at < K.MAX, mine: myKey(song) != null };
+  }
+  function remoteItem(e) {
+    var s = BY_TJ[e.tj], k = remoteKey(s);
+    return { tj: e.tj, title: s.title, artist: s.artist, keyText: k.keyText, down: k.down, up: k.up, mine: k.mine, color: s.high != null ? FX.pitchTint(s.high) : '#c9cbd6', done: e.done };
+  }
+  var detailKey = null;   // 열려 있는 곡 상세의 키 구역 { tj, follow(키) } — 크게 보기에서 바꾼 키를 따라가게
   function openRemote(entries, index) {
     if (!window.Remote || !window.Remote.open) return;
     var list = entries.filter(function (e) { return BY_TJ[e.tj]; });
     if (!list.length) return;
     window.Remote.open({
       items: list.map(remoteItem), index: index, showNo: SHOW_NO,
+      onKey: !canMyKey() ? null : function (tj, dir) {
+        var s = BY_TJ[tj];
+        setMyKey(s, dir === 0 ? null : K.step(singKey(s), dir));
+        if (detailKey && detailKey.tj === tj) detailKey.follow(myKey(s));
+        return remoteKey(s);
+      },
       onDone: function (tj, done) { if (inQueue(tj)) setQueue(Q.setDone(queue, tj, done)); },
       onClose: function () { if (state.tab === 'fav') render({ noIntro: true }); }
     });
@@ -757,7 +776,7 @@
   function keyName(k) { return k === 0 ? '원키' : (k > 0 ? '+' : '−') + Math.abs(k) + '키'; }
   // 지금 보고 있는 키(at())를 내 키로 기억하는 단추. 기억한 키와 같으면 지우는 단추가 된다
   function rememberButton(song, at) {
-    if (!K || groupMode()) return null;
+    if (!canMyKey()) return null;
     var b = h('button', { class: 'btn kkeep', type: 'button' });
     function look() {
       var k = myKey(song), on = k === at();
@@ -777,6 +796,7 @@
     function sync() { big.textContent = keyName(key); minus.disabled = key <= -K.MAX; plus.disabled = key >= K.MAX; keep.look(); }
     minus.addEventListener('click', function () { if (key > -K.MAX) { key--; sync(); } });
     plus.addEventListener('click', function () { if (key < K.MAX) { key++; sync(); } });
+    detailKey = { tj: song.tj, follow: function (k) { key = k || 0; sync(); } };
     sync();
     return h('div', { class: 'kview' }, [h('h3', { text: '내 키' }), h('div', { class: 'kctl' }, [minus, big, plus]), keep.el]);
   }
@@ -843,6 +863,7 @@
     minus.addEventListener('click', function () { if (key > -6) { key--; sync(); } });
     plus.addEventListener('click', function () { if (key < 6) { key++; sync(); } });
     back.addEventListener('click', function () { key = r0.key; sync(); });
+    detailKey = { tj: song.tj, follow: function (k) { key = k == null ? r0.key : k; sync(); } };
     function peek(on) { mb.bar.className = mb.bar.className.replace(' peek', '') + (on && shift !== 0 ? ' peek' : ''); }
     mb.bar.addEventListener('pointerdown', function () { peek(true); });
     ['pointerup', 'pointercancel', 'pointerleave'].forEach(function (t) { mb.bar.addEventListener(t, function () { peek(false); }); });

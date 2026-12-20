@@ -54,6 +54,11 @@ function run(i) {
       if (!first) throw new Error('검색 결과가 없음');
       first.click();
       if (!d.querySelector('.sheet')) throw new Error('곡 상세가 열리지 않음');
+      if (c.party) {   // '모두' 기준: 크게 보기에도 키 단추가 없다
+        q('.sheet .btn.primary')[0].click();
+        if (!d.querySelector('.rm') || d.querySelector('.rm-keyrow')) throw new Error("'모두' 기준의 크게 보기에 키 단추가 있음");
+        w.Remote.close();
+      }
       if (q('.sheet .finders a').length !== 2) throw new Error('번호 찾기 단추가 없음');
       // 내 키: 키를 하나 올려 기억하고 → 카드 · 부를 곡 · 크게 보기에 나오는지 ('모두' 기준에서는 단추가 없어야 한다)
       var keep = d.querySelector('.sheet .kkeep'), all = !!c.party;
@@ -71,8 +76,22 @@ function run(i) {
         same((d.querySelector('.qrow .badge') || {}).textContent, '부를 곡');
         d.querySelector('.qgo').click();
         same((d.querySelector('.rm-key') || {}).textContent, '크게 보기');
+        // 크게 보기에서 한 키 내렸다가 → 목록의 딱지 · 저장 · 상세의 키가 따라오는지
+        var bt = q('.rm-kstep'), dn = !bt[0].disabled;
+        (dn ? bt[0] : bt[1]).click();
+        want = d.querySelector('.rm-key').textContent.replace(/ · .*/, '');
+        if (want.indexOf('내 키 ') !== 0) throw new Error('크게 보기에서 키가 바뀌지 않음: ' + want);
         w.Remote.close();
+        same((d.querySelector('.qrow .badge') || {}).textContent, '키를 고친 뒤 부를 곡');
         q('.qrow')[0].click();
+        if ('내 키 ' + d.querySelector('.sheet .kbig').textContent !== want) throw new Error('상세의 키가 다름');
+        q('.sheet .btn.primary')[0].click();
+        d.querySelector('.rm-kclear').click();
+        if (d.querySelector('.rm-key').textContent.indexOf('내 키 −') === 0 || d.querySelector('.rm-key').textContent.indexOf('내 키 +') === 0) throw new Error('내 키가 지워지지 않음');
+        if (d.querySelector('.sheet .kkeep').className.indexOf(' on') >= 0) throw new Error('뒤의 상세가 지운 것을 모름');
+        (dn ? q('.rm-kstep')[0] : q('.rm-kstep')[1]).click();
+        if (d.querySelector('.sheet .kkeep').className.indexOf(' on') < 0) throw new Error('뒤의 상세가 새 키를 모름');
+        w.Remote.close();
         d.querySelector('.sheet .kkeep').click();
         if (d.querySelector('.qrow .badge.mine')) throw new Error('내 키를 지웠는데 딱지가 남음');
         line.push(want);

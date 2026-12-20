@@ -21,6 +21,12 @@ module.exports = function (test, assert) {
     });
     assert.deepStrictEqual(K.set(K.set({}, 1, -6), 2, 6), { 1: -6, 2: 6 });
   });
+  test('Keys: 한 칸씩 옮기고 끝에서는 멈춘다', function () {
+    assert.strictEqual(K.step(0, -1), -1);
+    assert.strictEqual(K.step(-1, 1), 0);
+    assert.strictEqual(K.step(6, 1), 6);
+    assert.strictEqual(K.step(-6, -1), -6);
+  });
   test('Keys: 저장된 값이 깨져 있으면 쓸 수 있는 것만 남긴다', function () {
     [null, undefined, 3, 'x', [1, 2], true].forEach(function (v) { assert.deepStrictEqual(K.normalize(v), {}); });
     assert.deepStrictEqual(K.normalize({ 11: 0, 12: -2, 13: 9, 14: '1', x: 1, 15: null }), { 11: 0, 12: -2 });
