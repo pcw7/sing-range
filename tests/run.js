@@ -298,6 +298,9 @@ require('./stage_tests.js')(test, assert);
 // ---- Remote: 부를 곡 목록 · 번호 크게 보기 (tests/remote_tests.js) ----
 require('./remote_tests.js')(test, assert);
 
+// ---- Keys: 곡마다 내가 고른 키 (tests/keys_tests.js) ----
+require('./keys_tests.js')(test, assert);
+
 // ---- 모둠 판정 · 공유 링크 · 노래로 추정 (tests/logic3b_tests.js) ----
 require('./logic3b_tests.js')(test, assert);
 require('./logic4_tests.js')(test, assert);

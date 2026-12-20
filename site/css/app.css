@@ -45,11 +45,14 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .card .info { flex: 1; min-width: 0; }
 .card .title { font-weight: 700; overflow-wrap: anywhere; }
 .card .artist { color: var(--dim); font-size: 13px; overflow-wrap: anywhere; }
+.card .mykey { color: var(--user); font-size: 12px; font-weight: 700; margin-top: 2px; }
+.card .mykey:empty { display: none; }
 .card .tj { margin-top: 3px; line-height: 0; display: flex; align-items: center; gap: 5px; }
 .card .tj .tjlab { color: var(--dim); font-size: 10px; font-weight: 700; line-height: 1; letter-spacing: .04em; }
 .card .side { flex: none; text-align: right; display: flex; flex-direction: column; align-items: flex-end; gap: 4px; }
 .badge { display: inline-block; padding: 2px 9px; border-radius: 10px; font-size: 12px; font-weight: 700; color: var(--on-accent); white-space: nowrap; }
 .badge.ok { background: var(--ok); } .badge.shift { background: var(--shift); } .badge.challenge { background: var(--challenge); }
+.badge.mine { background: var(--user); }
 .badge.hard { background: var(--hard); } .badge.unknown { background: transparent; border: 1px solid var(--line); color: var(--dim); }
 .fav { min-width: 44px; min-height: 44px; margin: -8px -8px -8px 0; border: 0; background: none; font-size: 22px; color: var(--dim); }
 .fav.on { color: var(--fav); }
@@ -184,6 +187,7 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .kback { margin-left: auto; min-height: 44px; border-color: var(--user); color: var(--text); }
 .rbar .ghost { position: absolute; top: 3px; bottom: 3px; border: 1.5px dashed rgba(242,242,245,.7); border-radius: 4px; box-sizing: border-box; }
 .rbar.slide .song, .rbar.slide .tail, .rbar.slide .mark, .rbar.slide .avg, .rbar.slide .ghost { transition: left var(--t-fast) var(--ease), width var(--t-fast) var(--ease), background-position var(--t-fast) var(--ease), background-size var(--t-fast) var(--ease), opacity var(--t-fast), border-color var(--t-fast), background-color var(--t-fast); }
+.kkeep { width: 100%; margin-top: 8px; }
 .kview .rbar { touch-action: pan-y; -webkit-user-select: none; user-select: none; }
 .rbar.peek .song, .rbar.peek .tail, .rbar.peek .mark, .rbar.peek .avg { opacity: .22; }
 .rbar.peek .ghost { border-style: solid; border-color: var(--text); background: rgba(255,255,255,.18); }

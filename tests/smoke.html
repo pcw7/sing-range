@@ -16,7 +16,7 @@ var CASES = [
 function run(i) {
   if (i >= CASES.length) { log('done'); return; }
   var c = CASES[i];
-  ['range', 'party', 'who', 'favs', 'queue', 'fx'].forEach(function (k) { localStorage.removeItem('karaoke.' + k + '.v1'); });
+  ['range', 'party', 'who', 'favs', 'queue', 'keys', 'fx'].forEach(function (k) { localStorage.removeItem('karaoke.' + k + '.v1'); });
   localStorage.setItem('karaoke.fx.v1', c.fx);
   if (c.range) localStorage.setItem('karaoke.range.v1', JSON.stringify(c.range));
   if (c.party) { localStorage.setItem('karaoke.party.v1', JSON.stringify(c.party)); localStorage.setItem('karaoke.who.v1', JSON.stringify('all')); }
@@ -54,6 +54,28 @@ function run(i) {
       if (!first) throw new Error('검색 결과가 없음');
       first.click();
       if (!d.querySelector('.sheet')) throw new Error('곡 상세가 열리지 않음');
+      // 내 키: 키를 하나 올려 기억하고 → 카드 · 부를 곡 · 크게 보기에 나오는지 ('모두' 기준에서는 단추가 없어야 한다)
+      var keep = d.querySelector('.sheet .kkeep'), all = !!c.party;
+      if (!!keep === all) throw new Error('내 키 단추가 ' + (keep ? '있으면 안 됨' : '없음'));
+      if (keep) {
+        q('.sheet .kstep')[q('.sheet .kstep')[1].disabled ? 0 : 1].click();
+        var want = '내 키 ' + d.querySelector('.sheet .kbig').textContent;
+        keep.click();
+        var same = function (got, where) { if (String(got).indexOf(want) !== 0) throw new Error(where + '의 내 키: ' + got + ' (바라는 값 ' + want + ')'); };
+        same(q('.card .mykey')[0].textContent, '카드');
+        d.querySelector('.sheet .close').click();
+        q('.card .addq')[0].click();
+        tabs[4].click();
+        q('.mine-pick .chip')[0].click();
+        same((d.querySelector('.qrow .badge') || {}).textContent, '부를 곡');
+        d.querySelector('.qgo').click();
+        same((d.querySelector('.rm-key') || {}).textContent, '크게 보기');
+        w.Remote.close();
+        q('.qrow')[0].click();
+        d.querySelector('.sheet .kkeep').click();
+        if (d.querySelector('.qrow .badge.mine')) throw new Error('내 키를 지웠는데 딱지가 남음');
+        line.push(want);
+      }
       d.querySelector('.sheet .close').click();
       var ox = d.documentElement.scrollWidth - d.documentElement.clientWidth;
       if (ox > 0) errs.push('가로 넘침 ' + ox + 'px');
