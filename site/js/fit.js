@@ -176,10 +176,11 @@
   function label(r) {
     var s;
     if (r.status === 'unknown') return '자료 없음';
-    if (r.status === 'challenge') s = '도전';
-    else if (r.status === 'hard') s = '어려움';
-    else if (r.key === 0) s = '원키';
-    else s = (r.key < 0 ? '−' : '+') + Math.abs(r.key) + '키';
+    if (r.status === 'hard') s = '어려움';
+    else {
+      s = r.key === 0 ? '원키' : (r.key < 0 ? '−' : '+') + Math.abs(r.key) + '키';
+      if (r.status === 'challenge') s = '도전 · ' + s;   // 도전도 몇 키로 부르는지 함께
+    }
     if (r.octave !== 0) s += ' · 옥타브' + (r.octave < 0 ? '↓' : '↑');
     return s;
   }

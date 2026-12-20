@@ -530,14 +530,11 @@
   var confirmClear = false;
   function keyText(song) {
     var k = myKey(song);
-    if (k != null) { var o = myKeyOctave(song, k); return '내 키 ' + keyName(k) + (o ? ' · 한 옥타브 ' + (o < 0 ? '아래' : '위') : ''); }
+    if (k != null) { var o = myKeyOctave(song, k); return '내 키 ' + keyName(k) + (o ? ' · 한\u00a0옥타브\u00a0' + (o < 0 ? '아래' : '위') : ''); }
     var r = judgeOf(song);
     if (!r || r.status === 'unknown') return '';
-    var s;
-    if (r.status === 'challenge') s = '도전';
-    else if (r.status === 'hard') s = '어려움';
-    else s = r.key === 0 ? '원키' : (r.key < 0 ? '−' : '+') + Math.abs(r.key) + '키';
-    if (r.octave !== 0) s += ' · 한 옥타브 ' + (r.octave < 0 ? '아래' : '위');
+    var s = r.status === 'hard' ? '어려움' : (r.status === 'challenge' ? '도전 · ' : '') + keyName(r.key);
+    if (r.octave !== 0) s += ' · 한\u00a0옥타브\u00a0' + (r.octave < 0 ? '아래' : '위');
     return s;
   }
   function remoteItem(e) {

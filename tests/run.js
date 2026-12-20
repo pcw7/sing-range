@@ -86,7 +86,8 @@ test('Fit: 딱지 · 설명 · 정렬', function () {
   assert.strictEqual(Fit.label(Fit.judge({ low: 45, high: 65 }, U)), '원키');
   assert.strictEqual(Fit.label(Fit.judge({ low: 50, high: 69 }, U)), '−2키');
   assert.strictEqual(Fit.label(Fit.judge({ low: 40, high: 60 }, U)), '+3키');
-  assert.strictEqual(Fit.label(Fit.judge({ low: 47, high: 74 }, U)), '도전 · 옥타브↓');
+  assert.strictEqual(Fit.label(Fit.judge({ low: 47, high: 74 }, U)), '도전 · +5키 · 옥타브↓');
+  assert.strictEqual(Fit.label({ status: 'challenge', key: 0, octave: 0 }), '도전 · 원키');
   assert.strictEqual(Fit.label(Fit.judge({ high: 80, gender: 'm' }, U)), '어려움');
   assert.strictEqual(Fit.label(Fit.judge({}, U)), '자료 없음');
   var s2 = { low: 50, high: 69 };
