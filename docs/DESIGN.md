@@ -7,16 +7,23 @@
 - 목록은 카드가 아니라 테두리 없는 줄이다(`.card`). 표지와 키 글자가 줄을 구별한다. 고르기의 모양은 셋: 큰 선택 = 한 줄 전환 단추(`.group-pick`), 거르기 = 밑줄 글자(`.gtabs`), 켬/끔 · 정렬 = 줄 끝 단추(`.gend`). 네온 윤곽(`--neon`) 칩은 창 안에만 남아 있다, 위쪽 배경 빛 = `body::before`.
 - **색은 음높이다.** 색 띠 `--band`: MIDI 36 `#3d5afe` 0% → `#8b5cf6` 35% → `#ec4899` 65% → 84 `#ff9f43` 100%.
   JS 쪽은 `FX.pitchColor(midi)`(같은 값, 범위 밖은 양끝), `FX.pitchTint(midi)`(흰색 35% 섞은 글자색).
-- 곡 막대는 막대 전체 길이의 `--band` 를 창으로 들여다본다(`bandStyle`) — 위치가 곧 색. 내 음역 띠는 중립(반투명 흰색 + 양 끝 선).
+- 내 음역 선은 중립(흰색)이고, 맞지 않는 키로 선을 넘었을 때만 주황(`--challenge`)이다. 원곡 자리는 점선 괄호.
 
 ## 시간 값 (CSS 변수 `--t-fast .22s`, `--t-mid .28s`, `--ease`)
-- 묶음 슬라이드 · 전환 단추 바탕 220ms · 무대 글 260ms · 무대 결 560ms · 카드→상세 280ms · 목록 카드 250ms(20ms 간격, 처음 8장) · 표지의 결 420ms(낮은 음부터 위로 켜짐, clip-path) · 카운트업 400ms · LED 굴리기 500ms · 진동 10ms.
+- 묶음 슬라이드 · 전환 단추 바탕 220ms · 무대 글 260ms · 무대 결 560ms · 표지→상세 무대 380ms · 키를 옮길 때 무대 280ms · 목록 카드 250ms(20ms 간격, 처음 8장) · 표지의 결 420ms(낮은 음부터 위로 켜짐, clip-path) · 카운트업 400ms · LED 굴리기 500ms · 진동 10ms.
 
 ## 소리 결 표지 (`site/js/cover.js`, 전역 `Cover`)
 - `make(song, size)` → SVG. 도형은 둘 이하(`.cv-off` 바탕 결, `.cv-on` 켜진 결). 색 띠는 문서에 한 번 넣은 그라데이션(`#cv`, 흐려지는 것 `#cv0`~`#cv11`)을 함께 쓴다.
 - 켜진 높이와 색 = 자료, 줄의 길이 = `제목|가수` 로 만든 무늬. 소리의 모양인 것처럼 설명하지 않는다.
 - 크게: `make(song, 너비, {h, rows})` — 줄을 12의 배수로 잘게 나눠도 큰 굴곡은 같아 같은 곡으로 보인다(추천 무대 150×176, 24줄).
 - 시험용: `_widths _lit _path`(tests/cover_tests.js).
+
+## 곡 상세 무대 (`site/js/tower.js`, 전역 `Tower`)
+- `make(song, {range, highText, lowText, onDrag})` → `{el, place(shift, bad), ring(midi, ms), shift()}`. 결은 `Cover.at(song, midi)` 로 그려 목록의 표지와 같은 굴곡이다.
+- 그림(`.tw-move`)은 위아래로 18반음씩 더 그려 두고 `translateY` 로만 옮긴다. 줄마다 색은 옮겨 간 자리의 음높이 색으로 바꾼다.
+- `fly(song, rect, el, done)`: 목록의 표지가 커지며 원곡 자리에 겹치고, 끝나면 권하는 키로 내려간다. 효과를 끄면 바로 그 자리.
+- 내용(`detailView`)과 창(`openSheet(…, 'song')`)을 나눠 두었다 — 넓은 화면에서 옆 칸에 그대로 넣기 위해서다.
+- 시험용: `_rows _top _bottom _cross`(tests/tower_tests.js — 넘은 반음 수가 `fit.js` 와 같은지도 본다).
 
 ## FX 모듈 (`site/js/fx.js`, 전역 `FX`, Node 에서는 require)
 - `pitchColor(m)` `pitchTint(m)` — 색.

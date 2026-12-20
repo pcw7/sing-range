@@ -16,7 +16,7 @@ var CASES = [
 function run(i) {
   if (i >= CASES.length) { log('done'); return; }
   var c = CASES[i];
-  ['range', 'party', 'who', 'favs', 'queue', 'keys', 'fx'].forEach(function (k) { localStorage.removeItem('karaoke.' + k + '.v1'); });
+  ['range', 'party', 'who', 'favs', 'queue', 'keys', 'tip', 'fx'].forEach(function (k) { localStorage.removeItem('karaoke.' + k + '.v1'); });
   localStorage.setItem('karaoke.fx.v1', c.fx);
   if (c.range) localStorage.setItem('karaoke.range.v1', JSON.stringify(c.range));
   if (c.party) { localStorage.setItem('karaoke.party.v1', JSON.stringify(c.party)); localStorage.setItem('karaoke.who.v1', JSON.stringify('all')); }
@@ -99,6 +99,17 @@ function run(i) {
       var keep = d.querySelector('.sheet .kkeep'), all = !!c.party;
       if (!!keep === all) throw new Error('내 키 단추가 ' + (keep ? '있으면 안 됨' : '없음'));
       if (keep) {
+        // 무대를 두 반음만큼 끌면 키가 두 개 바뀌고, 되돌려 끌면 돌아온다
+        var tw = d.querySelector('.sheet .tw'), px = tw.getBoundingClientRect().height / 55, kb = function () { return d.querySelector('.sheet .kbig').textContent; }, k0 = kb();
+        var num = function (s) { return s === '원키' ? 0 : parseInt(s.replace('−', '-').replace('+', ''), 10); };
+        var sgn = num(k0) > 0 ? 1 : -1, pull = function (dy) {
+          [['pointerdown', 0], ['pointermove', dy / 2], ['pointermove', dy], ['pointerup', dy]].forEach(function (e) { tw.dispatchEvent(new w.PointerEvent(e[0], { bubbles: true, clientX: 180, clientY: 250 + e[1], pointerId: 1 })); });
+        };
+        if (q('.sheet .tw-on').length) {
+          pull(sgn * 2 * px); if (num(kb()) !== num(k0) - sgn * 2) throw new Error('무대를 끌었는데 키가 ' + k0 + ' → ' + kb());
+          if (q('.sheet .tw-tip').some(function (t) { return t.style.display !== 'none'; })) throw new Error('끌어 본 뒤에도 안내가 남음');
+          pull(-sgn * 2 * px); if (kb() !== k0) throw new Error('되돌려 끌었는데 ' + kb());
+        } else line.push('(자료 없는 곡)');
         q('.sheet .kstep')[q('.sheet .kstep')[1].disabled ? 0 : 1].click();
         var want = '내 키 ' + d.querySelector('.sheet .kbig').textContent;
         keep.click();

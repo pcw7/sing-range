@@ -321,6 +321,7 @@ require('./logic4_tests.js')(test, assert);
 require('./spiral_tests.js')(test, assert);
 require('./cover_tests.js')(test, assert);
 require('./deck_tests.js')(test, assert);
+require('./tower_tests.js')(test, assert);
 
 // ---- PWA: 서비스 워커 · manifest (tests/pwa_tests.js) ----
 require('./pwa_tests.js')(test, assert);
