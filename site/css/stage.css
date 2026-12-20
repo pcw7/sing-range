@@ -47,7 +47,7 @@
 .stg-bincv { display: block; width: 100%; flex: 1 1 0; min-height: 0; height: 0; border: 2px solid var(--c); border-top: 0; border-radius: 0 0 12px 12px; background: rgba(255,255,255,.03); }
 .stg-bin.ok { --c: var(--ok); } .stg-bin.shift { --c: var(--shift); } .stg-bin.challenge { --c: var(--challenge); }
 .stg-binlab { margin-top: 6px; color: var(--c); font-size: var(--f3); font-weight: 700; white-space: nowrap; }
-.stg-binlab b { font-variant-numeric: tabular-nums; }
+.stg-binlab span { display: block; letter-spacing: -.03em; } .stg-binlab b { font-variant-numeric: tabular-nums; }
 .stg-per { margin: 0; text-align: center; color: var(--dim); font-size: var(--f2); }
 .stg-warn { margin: 0; text-align: center; color: var(--shift); font-size: var(--f3); line-height: 1.45; }
 .stg-rbtns { margin-top: auto; padding-top: 6px; }
