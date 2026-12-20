@@ -205,7 +205,7 @@
       h('div', { class: 'info' }, [
         h('div', { class: 'title', text: song.title }),
         h('div', { class: 'artist', text: song.artist }),
-        h('div', { class: 'tj' }, [FX.led(String(song.tj), { size: 20, color: song.high != null ? FX.pitchTint(song.high) : '#c9cbd6' })])
+        h('div', { class: 'tj' }, [h('span', { class: 'tjlab', text: 'TJ' }), FX.led(String(song.tj), { size: 20, color: song.high != null ? FX.pitchTint(song.high) : '#c9cbd6' })])
       ]),
       h('div', { class: 'side' }, [badge(song), h('div', { class: 'acts' }, [addButton(song), favButton(song)])])
     ]);
@@ -285,6 +285,7 @@
     }
     v.appendChild(area);
     v.appendChild(h('div', { class: 'note', text: '음역 자료가 있는 곡 ' + withHigh.length + '곡 / 전체 ' + SONGS.length + '곡' }));
+    v.appendChild(h('div', { class: 'note', style: 'padding-top:0', text: '곡마다 있는 숫자는 TJ미디어 노래방 기계에 누르는 곡 번호예요.' }));
   }
   // 첫 방문: 목소리를 고른 뒤 마이크로 재거나 직접 고른다
   // ---------- 첫 방문 건반 ----------
@@ -530,7 +531,7 @@
           h('div', { class: 'info' }, [
             h('div', { class: 'title', text: song.title }),
             h('div', { class: 'artist', text: song.artist }),
-            h('div', { class: 'tj' }, [FX.led(String(song.tj), { size: 20, color: song.high != null ? FX.pitchTint(song.high) : '#c9cbd6' })])
+            h('div', { class: 'tj' }, [h('span', { class: 'tjlab', text: 'TJ' }), FX.led(String(song.tj), { size: 20, color: song.high != null ? FX.pitchTint(song.high) : '#c9cbd6' })])
           ]),
           h('div', { class: 'side' }, [badge(song)])
         ]),
@@ -670,7 +671,7 @@
     var c = h('div', null, [
       h('h2', { text: song.title }),
       h('div', { class: 'artist', style: 'color:var(--dim)', text: song.artist }),
-      h('div', { class: 'bigtj' }, [h('span', { class: 'tjlab', text: 'TJ' }), led]),
+      h('div', { class: 'bigtj' }, [h('span', { class: 'tjlab', text: 'TJ 번호' }), led]),
       h('dl', { class: 'kv' }, [
         h('dt', { text: '최고음' }), h('dd', null, [noteText(song.high), listenBtn(song.high, '최고음 듣기')]),
         h('dt', { text: '최저음' }), h('dd', null, [noteText(song.low), listenBtn(song.low, '최저음 듣기')]),
