@@ -51,6 +51,9 @@
 
 ## 자료 갱신
 
+인기차트는 깃허브가 매달 알아서 갱신한다(`.github/workflows/monthly-chart.yml` → `tools/monthly_update.py`): 지난달 차트를 받아 점검하고,
+시험을 통과하면 커밋하고 배포한다. 매달 2 · 4 · 6일 새벽에 확인하고 이미 갱신했으면 아무것도 하지 않는다. 아래는 손으로 할 때의 차례다.
+
 ```
 python tools/fetch_tj_chart.py     # 지난달 TJ 인기차트 (장르 12개 × 100곡)
 python tools/lookup_tj.py          # (가끔) 위키 목록의 차트 밖 곡에 TJ 번호 붙이기 → db/tj_lookup.csv. 오래 걸린다

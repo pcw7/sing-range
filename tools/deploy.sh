@@ -16,9 +16,15 @@ python -X utf8 tools/stamp_assets.py --check
 if [ -n "$(git status --porcelain)" ]; then
   echo "커밋하지 않은 변경이 있어 멈춥니다."; git status --short; exit 1
 fi
+git fetch -q origin main
+if ! git merge-base --is-ancestor origin/main HEAD; then
+  echo "깃허브에 여기 없는 커밋이 있습니다(매달 차트 갱신일 수 있음). git pull --rebase 뒤에 다시 하세요."; exit 1
+fi
 git push -q origin main
 git subtree push --prefix site origin gh-pages 2>&1 | tail -1
 HEAD_SHA=$(git ls-remote origin refs/heads/gh-pages | cut -c1-40)
+# 깃허브 작업(Actions)이 올린 것은 사이트 빌드가 저절로 시작되지 않아 직접 부탁한다
+if [ -n "${GITHUB_ACTIONS:-}" ]; then gh api -X POST repos/pcw7/sing-range/pages/builds --jq '.status'; fi
 
 status=""
 for _ in $(seq 1 30); do

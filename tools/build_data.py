@@ -62,11 +62,16 @@ def load_chart(path):
     return json.loads(pathlib.Path(path).read_text(encoding="utf-8"))
 
 
-def latest_chart():
+def chart_files():
+    """모든 차트 파일, 옛것부터."""
     files = sorted((ROOT / "db" / "chart").glob("tj_*.json"))
     if not files:
         sys.exit("db/chart 에 차트 파일이 없습니다. 먼저 tools/fetch_tj_chart.py 를 돌리세요.")
-    return files[-1]
+    return files
+
+
+def latest_chart():
+    return chart_files()[-1]
 
 
 def load_ranges(path=None):
@@ -116,7 +121,8 @@ def main():
     ap.add_argument("--todo", default=None, help="todo_missing.csv 를 쓸 곳 (시험용)")
     args = ap.parse_args()
 
-    chart = load_chart(args.chart or latest_chart())
+    chart_path = pathlib.Path(args.chart) if args.chart else latest_chart()
+    chart = load_chart(chart_path)
     ranges = load_ranges(args.songs)
     genre_keys = [g["key"] for g in chart["genres"]]
 
@@ -132,6 +138,18 @@ def main():
             cand = (0 if key == "all" else 1, row["rank"], order)
             if s["_best"] is None or cand < s["_best"]:
                 s["_best"] = cand
+
+    # 지난 차트에만 있는 곡도 남긴다(찜 · 부를 곡 · 내 키에 담아 둔 곡이 사라지지 않게). 순위는 없고 장르는 마지막으로 실렸던 차트의 것
+    for path in reversed([p for p in chart_files() if p.name < chart_path.name]):
+        old, found = load_chart(path), {}
+        for key in genre_keys:
+            for row in old["charts"].get(key, []):
+                if row["tj"] in songs:
+                    continue
+                s = found.setdefault(row["tj"], {"tj": row["tj"], "title": row["title"], "artist": row["artist"],
+                                                 "genres": [], "_best": None})
+                s["genres"].append(key)
+        songs.update(found)
 
     for tj, r in ranges.items():          # 차트 밖의 곡도 음역표에 있으면 싣는다
         if tj not in songs:

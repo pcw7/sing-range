@@ -1,0 +1,64 @@
+# 매달 지난달 인기차트를 받아 자료를 갱신하고 배포한다. 하는 일은 tools/monthly_update.py 와 tools/deploy.sh 에 있다.
+# 실패하면 깃허브가 메일로 알린다. 받은 값이 이상하거나 시험에 걸리면 아무것도 올리지 않는다.
+name: 매달 인기차트 갱신
+
+on:
+  schedule:
+    - cron: '17 18 1,3,5 * *'    # 한국 시각 매달 2 · 4 · 6일 03:17. 뒤의 두 번은 첫 번째가 실패했을 때를 위한 것
+  workflow_dispatch:
+    inputs:
+      check_only:
+        description: 차트를 받아 점검만 하기 (아무것도 바꾸지 않음)
+        type: boolean
+        default: true
+
+permissions:
+  contents: write    # 자료 커밋, gh-pages 올리기
+  pages: write       # 사이트 빌드 시작
+
+concurrency:
+  group: monthly-chart
+
+jobs:
+  update:
+    if: github.repository == 'pcw7/sing-range'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      PYTHONUTF8: '1'
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: main
+          fetch-depth: 0    # 배포(git subtree)에 전체 이력이 필요하다
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.13'
+
+      - name: 지난달 차트 받기
+        id: chart
+        env:
+          CHECK_ONLY: ${{ inputs.check_only }}
+        run: |
+          if [ "$CHECK_ONLY" = "true" ]; then python tools/monthly_update.py --check; else python tools/monthly_update.py; fi
+
+      - name: 커밋
+        if: steps.chart.outputs.changed == 'true'
+        env:
+          MONTH: ${{ steps.chart.outputs.month }}
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add db site
+          git commit -m "data: $MONTH 인기차트로 갱신한다"
+
+      # 지난번에 커밋만 되고 배포가 실패했으면 이번에 마저 올린다
+      - name: 시험하고 배포
+        if: inputs.check_only != true
+        run: |
+          if [ "$(git rev-parse HEAD:site)" = "$(git rev-parse 'origin/gh-pages^{tree}')" ]; then
+            echo "이미 배포되어 있습니다."
+          else
+            bash tools/deploy.sh
+          fi

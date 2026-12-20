@@ -74,6 +74,24 @@ def fetch(str_type, start, end):
     } for it in items]
 
 
+def collect(start, end):
+    """장르 12개를 차례로 받아 저장할 꼴로 묶는다."""
+    charts = {}
+    for key, label, str_type in GENRES:
+        rows = fetch(str_type, start, end)
+        charts[key] = rows
+        print(f"{label}: {len(rows)}곡", file=sys.stderr)
+        time.sleep(0.8)
+    return {
+        "source": "TJ미디어 인기차트",
+        "from": start,
+        "to": end,
+        "fetchedAt": dt.date.today().isoformat(),
+        "genres": [{"key": k, "label": label} for k, label, _ in GENRES],
+        "charts": charts,
+    }
+
+
 def main():
     d_from, d_to = last_month()
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
@@ -81,21 +99,7 @@ def main():
     ap.add_argument("--to", dest="end", default=d_to.isoformat())
     args = ap.parse_args()
 
-    charts = {}
-    for key, label, str_type in GENRES:
-        rows = fetch(str_type, args.start, args.end)
-        charts[key] = rows
-        print(f"{label}: {len(rows)}곡", file=sys.stderr)
-        time.sleep(0.8)
-
-    out = {
-        "source": "TJ미디어 인기차트",
-        "from": args.start,
-        "to": args.end,
-        "fetchedAt": dt.date.today().isoformat(),
-        "genres": [{"key": k, "label": label} for k, label, _ in GENRES],
-        "charts": charts,
-    }
+    out = collect(args.start, args.end)
     out_dir = ROOT / "db" / "chart"
     out_dir.mkdir(parents=True, exist_ok=True)
     path = out_dir / f"tj_{args.start}_{args.end}.json"

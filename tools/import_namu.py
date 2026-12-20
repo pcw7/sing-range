@@ -25,7 +25,7 @@ import sys
 import unicodedata
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
-from build_data import CSV_COLUMNS, ROOT, SONGS_CSV, latest_chart, load_chart, parse_note  # noqa: E402
+from build_data import CSV_COLUMNS, ROOT, SONGS_CSV, chart_files, latest_chart, load_chart, parse_note  # noqa: E402
 
 RAW = ROOT / "db" / "raw"
 ALL_CSV = ROOT / "db" / "namu_ranges.csv"
@@ -330,10 +330,11 @@ def main():
         by_title[norm_title(e["title"])].append(e)
 
     chart = load_chart(latest_chart())
-    songs = {}
-    for rows in chart["charts"].values():
-        for r in rows:
-            songs.setdefault(r["tj"], r)
+    songs = {}                                          # 지난 차트에만 있는 곡도 값을 잃지 않게 함께 맞춘다(새 차트의 표기가 먼저)
+    for path in reversed(chart_files()):
+        for rows in load_chart(path)["charts"].values():
+            for r in rows:
+                songs.setdefault(r["tj"], r)
 
     genders = load_gender()
     kept = []                                           # 직접 넣은 줄
