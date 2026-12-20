@@ -3,7 +3,8 @@ module.exports = function (test, assert) {
   var Fit = require('../site/js/fit.js');
   global.window = global.window || {};
   require('../site/data/data.js');
-  var SONGS = global.window.KARAOKE_DATA.songs;
+  var ALL = global.window.KARAOKE_DATA.songs, FAL = ALL.filter(function (s) { return s.falsetto; });
+  var SONGS = ALL.filter(function (s) { return !s.falsetto; });   // 일반 규칙을 보는 곡
   var PRESETS = [
     { low: 40, high: 62, voice: 'm' }, { low: 43, high: 67, voice: 'm' }, { low: 45, high: 71, voice: 'm' },
     { low: 52, high: 69, voice: 'f' }, { low: 55, high: 74, voice: 'f' }, { low: 57, high: 77, voice: 'f' }
@@ -128,5 +129,41 @@ module.exports = function (test, assert) {
     assert.strictEqual(two.over, Math.max(two.members[0].over, two.members[1].over));
     assert.strictEqual(Fit.judgeGroupAtKey({}, [u], 2).status, 'unknown');
     assert.strictEqual(Fit.judgeGroupAtKey({}, [u], 2).key, 2);
+  });
+
+  test('가성만 아는 곡: 자료의 표시가 메모와 같고 최고음이 있다', function () {
+    assert.ok(FAL.length > 100, String(FAL.length));
+    ALL.forEach(function (s) { assert.strictEqual(!!s.falsetto, s.high != null && (s.memo || '').indexOf('최고음은 가성') >= 0, String(s.tj)); });
+  });
+
+  test('가성만 아는 곡: 가성 음까지 원키로 다 들어올 때만 맞음이고, 그 밖에는 모른다고 한다', function () {
+    PRESETS.forEach(function (u) {
+      FAL.forEach(function (s) {
+        var r = Fit.judge(s, u), at = s.high + 12 * r.octave;
+        assert.ok(r.status === 'ok' || r.status === 'unknown', s.tj + ' ' + r.status);
+        assert.strictEqual(r.key, 0);
+        if (r.status === 'unknown') { assert.strictEqual(r.octave, 0); return; }
+        assert.ok(at <= u.high, String(s.tj));
+        if (s.low != null) assert.ok(u.low - (s.low + 12 * r.octave) <= 2, String(s.tj));
+        if (r.octave) assert.ok(s.low != null || r.lowGuess, String(s.tj));   // 낮은 쪽을 전혀 모르면 옥타브를 바꿔 맞다고 하지 않는다
+      });
+    });
+    var f = { high: 70, gender: 'm', falsetto: true }, u = { low: 43, high: 67, voice: 'm' };
+    assert.strictEqual(Fit.judge(f, u).status, 'unknown');                  // 진성이면 −3키인 곡
+    assert.strictEqual(Fit.judge({ high: 70, gender: 'm' }, u).key, -3);
+    // 여성 곡을 남성이 한 옥타브 낮춰: 진성 최고음을 5반음 낮게 보고 최저음을 어림한다
+    assert.strictEqual(Fit.judge({ high: 75, gender: 'f', falsetto: true }, u).status, 'ok');
+    assert.strictEqual(Fit.judge({ high: 74, gender: 'f', falsetto: true }, u).status, 'unknown');
+    assert.strictEqual(Fit.judge({ high: 78, falsetto: true }, u).status, 'unknown');
+    assert.ok(/진성/.test(Fit.explain(Fit.judge(f, u), f, u)));
+  });
+
+  test('가성만 아는 곡: 모둠은 모두가 원키로 맞을 때만 맞음이다', function () {
+    var us = [PRESETS[1], PRESETS[2]];
+    FAL.forEach(function (s) {
+      var g = Fit.judgeGroup(s, us), all = us.every(function (u) { return Fit.judge(s, u).status === 'ok'; });
+      assert.strictEqual(g.status, all ? 'ok' : 'unknown', String(s.tj));
+      assert.deepStrictEqual(Fit.judgeGroupAtKey(s, us, g.key), g, String(s.tj));
+    });
   });
 };

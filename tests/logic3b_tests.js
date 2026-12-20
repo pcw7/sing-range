@@ -10,7 +10,7 @@ module.exports = function (test, assert) {
   var win = {};
   vm.runInNewContext(fs.readFileSync(path.join(__dirname, '../site/data/data.js'), 'utf8'), { window: win });
   var SONGS = win.KARAOKE_DATA.songs;
-  var WITH_HIGH = SONGS.filter(function (s) { return s.high != null; });
+  var WITH_HIGH = SONGS.filter(function (s) { return s.high != null && !s.falsetto; });   // 가성만 아는 곡의 규칙은 logic4_tests.js
   var RANGES = [[40, 62, 'm'], [43, 67, 'm'], [45, 71, 'm'], [52, 69, 'f'], [55, 74, 'f'], [57, 77, 'f']].map(function (r) {
     return { low: r[0], high: r[1], voice: r[2] };
   });
@@ -141,7 +141,7 @@ module.exports = function (test, assert) {
   test('모둠: 모든 후보 키를 직접 돌려 본 것보다 나쁘지 않다', function () {
     var cs = combos();
     SONGS.forEach(function (s, idx) {
-      if (s.high == null || idx % 3 !== 1) return;
+      if (s.high == null || s.falsetto || idx % 3 !== 1) return;
       cs.forEach(function (us) {
         // 고르는 순서: [등급(0 음역 안 · 1 도전 · 2 그 밖), 넘침 × 2 + 모자람, 가장 큰 넘침, |키|]
         var rk = function (o, n) { return (o === 0 && n <= 2) ? 0 : (o <= 2 && 2 * o + n <= 10) ? 1 : 2; };

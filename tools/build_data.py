@@ -20,6 +20,7 @@ SONGS_CSV = ROOT / "db" / "songs.csv"
 OUT_JS = ROOT / "site" / "data" / "data.js"
 TODO_CSV = ROOT / "db" / "todo_missing.csv"
 
+FALSETTO_MEMO = "최고음은 가성"   # import_namu.py 의 combine() 이 메모에 적는 글
 CSV_COLUMNS = ["tj", "제목", "가수", "성별", "최저음", "최고음", "평균음", "검증", "출처", "메모"]
 
 KO = {"도": 0, "레": 2, "미": 4, "파": 5, "솔": 7, "라": 9, "시": 11}
@@ -184,6 +185,9 @@ def main():
             "source": r.get("source"), "memo": r.get("memo"),
         }
         out_songs.append(song)
+        # 적힌 최고음이 가성(휘슬 포함)뿐인 곡 — 진성 최고음을 모르므로 판정이 다르다(fit.js). 그런 곡에만 붙인다
+        if song["high"] is not None and FALSETTO_MEMO in (song["memo"] or ""):
+            song["falsetto"] = True
         if in_chart and song["high"] is None:
             missing.append(song)
 
