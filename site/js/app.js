@@ -238,9 +238,15 @@
     if (!SHOW_NO) return null;
     return h('div', { class: 'tj' }, [h('span', { class: 'tjlab', text: 'TJ' }), FX.led(String(song.tj), { size: 20, color: song.high != null ? FX.pitchTint(song.high) : '#c9cbd6' })]);
   }
-  function card(song, rank) {
+  // 앞 차트와 견준 순위 변화. move: 오른 계단 수(내렸으면 음수), null 이면 새로 들어온 곡, undefined 면 견줄 차트가 없다
+  function moveTag(move) {
+    if (move === undefined || move === 0) return null;
+    if (move === null) return h('div', { class: 'move new', 'aria-label': '새로 들어온 곡', text: 'NEW' });
+    return h('div', { class: 'move ' + (move > 0 ? 'up' : 'down'), 'aria-label': Math.abs(move) + (move > 0 ? '계단 오름' : '계단 내림'), text: (move > 0 ? '▲' : '▼') + Math.abs(move) });
+  }
+  function card(song, rank, move) {
     var head = h('div', { class: 'head' }, [
-      rank != null ? h('div', { class: 'rank', text: String(rank) }) : null,
+      rank != null ? h('div', { class: 'rank' }, [String(rank), moveTag(move)]) : null,
       h('div', { class: 'info' }, [
         h('div', { class: 'title', text: song.title }),
         h('div', { class: 'artist', text: song.artist }),
@@ -263,7 +269,7 @@
       var end = Math.min(items.length, shown + PAGE);
       for (; shown < end; shown++) {
         if (items[shown].divider) { box.appendChild(h('div', { class: 'subhead sub', text: items[shown].divider })); continue; }
-        var c = card(items[shown].song, items[shown].rank);
+        var c = card(items[shown].song, items[shown].rank, items[shown].move);
         if (first === true && introLeft > 0) { introLeft--; introCards.push(c); }   // 처음 몇 장만 등장 효과
         box.appendChild(c);
       }
@@ -483,12 +489,14 @@
     ]);
     if (state.chartOnlyFit && !range) t.appendChild(h('span', { text: ' (음역을 먼저 정해 주세요)' }));
     v.appendChild(t);
+    var prev = DATA.chart && DATA.chart.prev, moves = (prev && DATA.chart.moves && DATA.chart.moves[state.chartGenre]) || null;
+    if (moves) v.appendChild(h('div', { class: 'chart-prev', text: Number(prev.from.slice(5, 7)) + '월과 비교 · NEW 는 100위 안에 새로 진입' }));
     var items = [];
     (RANKS[state.chartGenre] || []).forEach(function (tj, i) {
       var s = BY_TJ[tj];
       if (!s) return;
       if (state.chartOnlyFit && range) { var r = judgeOf(s); if (r.status !== 'ok' && r.status !== 'shift') return; }
-      items.push({ song: s, rank: i + 1 });
+      items.push({ song: s, rank: i + 1, move: moves ? moves[i] : undefined });
     });
     appendList(v, items, state.chartOnlyFit ? '이 차트에는 내 음역에 맞는 곡이 없어요.' : '차트 자료가 없어요.');
     if (DATA.chart && DATA.chart.source) v.appendChild(h('div', { class: 'note', text: DATA.chart.source + ' · ' + DATA.chart.from + ' ~ ' + DATA.chart.to }));

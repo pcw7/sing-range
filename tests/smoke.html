@@ -36,6 +36,13 @@ function run(i) {
         line.push(b.textContent.trim() + ' ' + ms + 'ms/' + q('.card').length + '장');
         if (ms > 1500) errs.push(b.textContent.trim() + ' 탭이 느림 ' + ms + 'ms');
       });
+      tabs[1].click();
+      var pv = w.KARAOKE_DATA.chart.moves;
+      if (pv) {
+        var wantMv = pv.all.slice(0, 50).filter(function (m) { return m !== 0; }).length;
+        if (q('.card .move').length !== wantMv) errs.push('순위 변화 표시 ' + q('.card .move').length + '개 (바라는 값 ' + wantMv + ')');
+        q('.card .rank').forEach(function (r) { if (r.scrollWidth > r.clientWidth + 1) errs.push('순위 칸 넘침: ' + r.textContent); });
+      }
       if (c.range) {
         tabs[0].click();
         q('.group-pick .chip').forEach(function (b, k) { var ms = timed(function () { q('.group-pick .chip')[k].click(); }); line.push('묶음' + k + ' ' + ms + 'ms'); });

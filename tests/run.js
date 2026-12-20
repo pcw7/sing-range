@@ -290,6 +290,16 @@ test('자료: data.js', function () {
   d.songs.forEach(function (s) { tjs[s.tj] = true; });
   Object.keys(d.chart.ranks).forEach(function (g) {
     d.chart.ranks[g].forEach(function (n) { assert.ok(tjs[n], g + ' 차트의 ' + n + ' 이 songs 에 없음'); });
+    if (!d.chart.prev) return;
+    // 순위 변화: 순위마다 하나씩이고, 옮기기 전 순위(지금 순위 + 오른 계단)는 1 이상이며 서로 겹치지 않는다
+    var mv = d.chart.moves[g], seen = {};
+    assert.strictEqual(mv.length, d.chart.ranks[g].length, g);
+    mv.forEach(function (m, i) {
+      if (m === null) return;
+      var old = i + 1 + m;
+      assert.ok(old >= 1 && !seen[old], g + ' ' + (i + 1) + '위의 변화가 이상함');
+      seen[old] = true;
+    });
   });
 });
 

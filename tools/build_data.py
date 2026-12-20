@@ -74,6 +74,16 @@ def latest_chart():
     return chart_files()[-1]
 
 
+def moves(chart, prev):
+    """장르마다 순위순으로, 바로 앞 차트보다 오른 계단 수(내렸으면 음수). 앞 차트에 없던 곡은 None."""
+    out = {}
+    for g in chart["genres"]:
+        before = {r["tj"]: r["rank"] for r in prev["charts"].get(g["key"], [])}
+        out[g["key"]] = [before[r["tj"]] - r["rank"] if r["tj"] in before else None
+                         for r in chart["charts"].get(g["key"], [])]
+    return out
+
+
 def load_ranges(path=None):
     """songs.csv → {tj: row dict}. 잘못된 줄은 모아서 한꺼번에 알린다."""
     path = pathlib.Path(path or SONGS_CSV)
@@ -140,7 +150,8 @@ def main():
                 s["_best"] = cand
 
     # 지난 차트에만 있는 곡도 남긴다(찜 · 부를 곡 · 내 키에 담아 둔 곡이 사라지지 않게). 순위는 없고 장르는 마지막으로 실렸던 차트의 것
-    for path in reversed([p for p in chart_files() if p.name < chart_path.name]):
+    earlier = [p for p in chart_files() if p.name < chart_path.name]
+    for path in reversed(earlier):
         old, found = load_chart(path), {}
         for key in genre_keys:
             for row in old["charts"].get(key, []):
@@ -185,6 +196,10 @@ def main():
         },
         "songs": out_songs,
     }
+    if earlier:
+        prev = load_chart(earlier[-1])
+        data["chart"]["prev"] = {"from": prev["from"], "to": prev["to"]}
+        data["chart"]["moves"] = moves(chart, prev)
     out_js = pathlib.Path(args.out) if args.out else OUT_JS
     out_js.parent.mkdir(parents=True, exist_ok=True)
     out_js.write_text(
